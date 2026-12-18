@@ -14,6 +14,46 @@
   isolation: isolate;
 }
 
+/* Blank-home canvas: a faint brand wash and dot grid sit below the conversation
+   stack, so the workbench keeps its calm reading surface in both themes. */
+.root[data-phase='hero']::before,
+.root[data-phase='hero']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.root[data-phase='hero']::before {
+  background:
+    radial-gradient(
+      ellipse 56% 46% at 88% 4%,
+      color-mix(in srgb, var(--dsw-alias-state-business-primary) 12%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      ellipse 46% 40% at 4% 96%,
+      color-mix(in srgb, var(--dsw-alias-state-done-primary) 6%, transparent),
+      transparent 74%
+    );
+}
+
+.root[data-phase='hero']::after {
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--dsw-alias-label-tertiary) 18%, transparent) 0.8px,
+    transparent 0.8px
+  );
+  background-size: 26px 26px;
+  mask-image: radial-gradient(
+    ellipse 72% 70% at 50% 44%,
+    var(--dsw-alias-label-primary) 18%,
+    transparent 78%
+  );
+  opacity: 0.55;
+}
+
 /* 76px with its rule: the height of the Sidebar's tab strip and header row
    (ui-dockkit `.tabStrip` 38px + the pane header's 38px), so the two rules
    meet at the column edge. The rows add up to it — 10px top inset, the 30px
@@ -790,4 +830,11 @@
 .root[data-phase='settling'] :where(:scope, *) .composerSeat,
 .embeddedBody[data-content-phase='settling'] :where(:scope, *) .composerSeat {
   visibility: hidden;
+}
+
+@media (max-width: 600px) {
+  .heroWorkspaceRow {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
 }

@@ -75,6 +75,11 @@ import { hasLinuxTrayHost, hasLinuxTrayItem } from './linux-tray.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 
+// Preserve the pre-rename Electron user-data directory across the product rename.
+if (app.isPackaged && typeof app.setPath === 'function') {
+  app.setPath('userData', join(app.getPath('appData'), 'DeepSeek Harness'))
+}
+
 let appImageWork = Promise.resolve()
 let canMoveImage = (): boolean => true
 
@@ -1276,7 +1281,7 @@ async function main(): Promise<void> {
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
   app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
+    applicationName: 'Kinwork',
     applicationVersion: app.getVersion(),
     // The release has no separate build number; omit Electron's bundle version.
     version: '',

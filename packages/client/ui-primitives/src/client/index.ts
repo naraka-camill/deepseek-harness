@@ -55,9 +55,9 @@ export { RiskConfirmation } from './RiskConfirmation.tsx'
 export type { RiskConfirmationProps } from './RiskConfirmation.tsx'
 export { ConnectionIndicator } from './ConnectionIndicator.tsx'
 export type { ConnectionIndicatorState } from './ConnectionIndicator.tsx'
-export { FishLogo, FISH_LOGO_PATH, FISH_LOGO_VIEWBOX } from './FishLogo.tsx'
-export { BrandWordmark } from './BrandWordmark.tsx'
-export type { BrandWordmarkProps } from './BrandWordmark.tsx'
+export { KinworkLogo, KINWORK_LOGO_PATH, KINWORK_LOGO_VIEWBOX } from './KinworkLogo.tsx'
+export { KinworkWordmark } from './KinworkWordmark.tsx'
+export type { KinworkWordmarkProps } from './KinworkWordmark.tsx'
 export {
   PermissionIconAutoReviewMedium, PermissionIconAutoReviewRegular,
   PermissionIconFullAccessMedium, PermissionIconFullAccessRegular,

@@ -23,7 +23,7 @@ export function ConversationContent(props: ConversationContentProps) {
   const {
     sessionId, phase, hero, useSession, useSessions, useSessionStatus,
     useWorkspaces, useInput, useComposerBlock, useWorkspaceMark, renderSlot, renderSlotChain,
-    moveDraft, t, useFactorySlot,
+    moveDraft, t, useFactorySlot, inputActions,
   } = props
   const session = useSession(snapshot => snapshot)
   const Views = useFactorySlot('views', ConversationSessionView)
@@ -41,6 +41,7 @@ export function ConversationContent(props: ConversationContentProps) {
 
   const [pickerOpen, setPickerOpen] = useState(false)
   const [pendingWorkspaceId, setPendingWorkspaceId] = useState<WorkspaceId | undefined>()
+  const [pendingStarter, setPendingStarter] = useState<string | undefined>()
   const pickerAnchor = useRef<HTMLButtonElement>(null)
 
   // Publishes the two live measurements floating View chrome reads off the
@@ -133,6 +134,31 @@ export function ConversationContent(props: ConversationContentProps) {
     : workspaceDisplayTitle(storedChipTitle, t('workspace.defaultName'))
 
   const toggleWorkspacePicker = useCallback((): void => { setPickerOpen(open => !open) }, [])
+  const startStarter = useCallback((prompt: string): void => {
+    if (inputActions === undefined) {
+      // With no Workspace yet the picker opens the add-directory flow directly;
+      // the chosen prompt waits only when a listed Workspace can be picked.
+      if (workspaces.phase === 'ready' && workspaces.items.length === 0) {
+        setPendingStarter(undefined)
+      } else {
+        setPendingStarter(prompt)
+      }
+      setPickerOpen(true)
+      return
+    }
+    if ((inputState?.draft ?? '').trim() === '') inputActions.setDraft(prompt)
+    else inputActions.insertText(prompt, inputActions.captureInsertion())
+  }, [inputActions, inputState?.draft, workspaces.items.length, workspaces.phase])
+
+  // A starter chosen before a Workspace exists lands in the blank Session the
+  // picker opens; an existing draft is kept and the prompt is appended.
+  useEffect(() => {
+    if (pendingStarter === undefined || inputActions === undefined) return
+    if ((inputState?.draft ?? '').trim() === '') inputActions.setDraft(pendingStarter)
+    else inputActions.insertText(pendingStarter, inputActions.captureInsertion())
+    setPendingStarter(undefined)
+  }, [inputActions, inputState?.draft, pendingStarter])
+
   const heroWorkspaceRow = (
     <div className={css.heroWorkspaceRow}>
       <WorkspaceChip
@@ -155,9 +181,13 @@ export function ConversationContent(props: ConversationContentProps) {
           setPendingWorkspaceId(workspaceId)
           void props.onWorkspaceSelected(workspaceId, moveDraft).catch(() => {
             setPendingWorkspaceId(current => current === workspaceId ? undefined : current)
+            setPendingStarter(undefined)
           })
         },
-        onClose: () => { setPickerOpen(false) },
+        onClose: () => {
+          setPickerOpen(false)
+          setPendingStarter(undefined)
+        },
       })}
       {renderSlot('conversation.hero.agentPreset', {})}
       {sessionId === undefined ? null : <div className={css.heroOptions}>{renderSlot('conversation.hero.options', {})}</div>}
@@ -194,7 +224,15 @@ export function ConversationContent(props: ConversationContentProps) {
 
   const composerBar = (
     <div className={clsx(css.composerStack, hero && css.composerHero)}>
-      {hero && <HeroShell t={t} renderSlot={renderSlot} headline={props.headline} standalone={props.variant !== 'embedded'} />}
+      {hero && (
+        <HeroShell
+          t={t}
+          renderSlot={renderSlot}
+          headline={props.headline}
+          onStart={startStarter}
+          standalone={props.variant !== 'embedded'}
+        />
+      )}
       {hero && heroWorkspaceRow}
       {zone !== undefined && renderSlot('conversation.input.dock', zone)}
       {inputBar}

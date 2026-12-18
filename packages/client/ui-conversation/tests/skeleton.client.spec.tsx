@@ -479,6 +479,42 @@ describe('Hero chrome', () => {
     expect(view.getByText('Review demo #42')).toBeTruthy()
     expect(renderSlot.mock.calls.map(([key]) => key)).not.toContain('conversation.hero.headline')
   })
+
+  it('renders the workbench shortcuts and sends the chosen task through onStart', () => {
+    const onStart = vi.fn<(prompt: string) => void>()
+    const view = render(
+      <HeroShell t={makeTranslate(en, commonEn)} renderSlot={(() => null) as never} standalone onStart={onStart} />,
+    )
+    expect(view.getByText('KINWORK WORKBENCH')).toBeTruthy()
+    expect(view.getByText('Quick start')).toBeTruthy()
+    fireEvent.click(view.getByRole('button', { name: /Draft a document/ }))
+    expect(onStart).toHaveBeenCalledExactlyOnceWith(
+      'Help me get started: Shape an idea into a first draft you can refine. Ask for any details you need, then lay out the steps and begin.',
+    )
+  })
+
+  it('hides workbench shortcuts without a starter handler, in an embedded hero, or behind an owner headline', () => {
+    const onStart = vi.fn<(prompt: string) => void>()
+    const plain = render(<HeroShell t={makeTranslate(en, commonEn)} renderSlot={(() => null) as never} standalone />)
+    expect(plain.queryByText('Quick start')).toBeNull()
+    plain.unmount()
+    const embedded = render(
+      <HeroShell t={makeTranslate(en, commonEn)} renderSlot={(() => null) as never} onStart={onStart} />,
+    )
+    expect(embedded.queryByText('Quick start')).toBeNull()
+    embedded.unmount()
+    const owned = render(
+      <HeroShell
+        t={makeTranslate(en, commonEn)}
+        renderSlot={(() => null) as never}
+        standalone
+        onStart={onStart}
+        headline="Review demo #42"
+      />,
+    )
+    expect(owned.queryByText('Quick start')).toBeNull()
+    expect(onStart).not.toHaveBeenCalled()
+  })
 })
 
 describe('ConversationRoot resident composer', () => {
@@ -752,11 +788,21 @@ describe('ConversationRoot resident composer', () => {
     expect(b.view.getByText('预览版').parentElement).toBe(headline.parentElement)
   })
 
+  it('fills the blank home draft from a workbench shortcut', () => {
+    const b = mount(sessionSnapshotOf({ blank: true }))
+    act(() => { b.wiring.setDraft('') })
+    fireEvent.click(b.view.getByRole('button', { name: /分析数据/ }))
+    expect(b.wiring.snapshot.draft).toBe(
+      '帮我开始这项任务：读取数据，提炼趋势、异常与下一步建议。请先确认必要的信息，再给出执行步骤并开始。',
+    )
+  })
+
   it('keeps an embedded home headline out of the headline slot', () => {
     const b = mount(sessionSnapshotOf({ blank: true }), undefined, undefined, { embedded: true })
     expect(b.view.getByText('探索未至之境')).toBeTruthy()
     expect(b.view.queryByTestId('hero-headline')).toBeNull()
     expect(b.slotCalls).not.toContain('conversation.hero.headline')
+    expect(b.view.queryByText('快速开始')).toBeNull()
   })
 
   it('keeps the Chat fallback selected by id when a view is inserted before it', () => {

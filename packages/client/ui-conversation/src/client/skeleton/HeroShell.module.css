@@ -1,6 +1,6 @@
-/* NEW SESSION hero (figma Input_Bottom 75:8208): fish + title, workspace chip
-   above the shared InputBar card. The input itself is InputBar — only stack
-   geometry and the chip live here. */
+/* Blank-home hero: Kinwork mark and title above the workbench shortcuts, with
+   the workspace chip and shared InputBar card below. The input itself is
+   InputBar — only hero geometry and the chip live here. */
 
 .root {
   display: flex;
@@ -23,17 +23,16 @@
   overflow: visible;
 }
 
-/* figma 34:10411: fish + title, gap 10, centered; 26/32 wt500. The preview
-   badge is a product addition outside that source: a mono superscript pill
-   riding the title's top-right. */
+/* Mark and title, gap 10, centered; 26/32 wt500. The preview badge is a mono
+   superscript pill riding the title's top-right. */
 .headline {
   display: flex;
-  /* Overflow-driven: the fish and the title group are two wrap units sharing
-     one centered line while they fit; squeezed, the fish takes its own line
+  /* Overflow-driven: the mark and the title group are two wrap units sharing
+     one centered line while they fit; squeezed, the mark takes its own line
      above the group. No breakpoint. */
   flex-wrap: wrap;
   column-gap: 10px;
-  /* Wrapped, the fish sits on its own line; more air than the 10px side gap
+  /* Wrapped, the mark sits on its own line; more air than the 10px side gap
      keeps it reading as a mark above the title, not a squeezed inline glyph. */
   row-gap: 12px;
   align-items: center;
@@ -75,49 +74,223 @@
   white-space: nowrap;
 }
 
-/* Keep hover detection on a stationary box while the fallback mark moves
-   within it. A slot occupant styles and animates its own mark. */
-.fishHitbox {
+/* A slot occupant styles and animates its own mark within this stationary box. */
+.brandMark {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
 }
 
-/* The swim morph's curves poke slightly past the viewBox edges, so clipping
-   would slice the tail mid-wag. The hero mark stays in the same primary ink
-   as its headline. */
-.fish {
-  display: block;
-  overflow: visible;
-  transform-origin: 50% 60%;
+.workbenchStack {
+  gap: 12px;
+}
+
+.eyebrow {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.eyebrowIcon {
+  box-sizing: border-box;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--dsw-radius-sm);
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.workbenchHeadline {
+  justify-content: flex-start;
+  column-gap: 12px;
+  row-gap: 10px;
+  text-align: left;
+  font-size: 36px;
+  line-height: 44px;
+}
+
+.workbenchHeadline .titleGroup {
+  flex: 1 1 0;
+  justify-content: flex-start;
+}
+
+.subtitle {
+  max-width: 620px;
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 400;
+}
+
+.startersBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  margin-bottom: 6px;
+}
+
+.startersLabel {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.starters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.starter {
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-areas:
+    'icon title'
+    'desc desc';
+  align-items: flex-start;
+  column-gap: 10px;
+  row-gap: 8px;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 12px;
+  border: 0.5px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-card-fill);
   color: var(--dsw-alias-label-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
 }
 
-/* Hover swim: a slow continuous sway about the body center — the head
-   (left) lifts as the whale rises, then settles back with a small
-   counter-tilt, like treading water. Negative rotation = head up (the head
-   is the left half; origin 50% 60%). */
-@keyframes hero-fish-swim {
-  0%,
-  100% {
-    transform: none;
-  }
+.starter:active {
+  background: var(--dsw-alias-interactive-bg-active);
+}
 
-  35% {
-    transform: rotate(-4deg) translate(-0.4px, -0.9px);
-  }
+.starter:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 3px;
+}
 
-  70% {
-    transform: rotate(1.6deg) translate(0.3px, 0.2px);
+@media (hover: hover) {
+  .starter:hover {
+    background: var(--dsw-alias-card-fill-hover);
   }
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .fishHitbox:hover .fish {
-    animation: hero-fish-swim 1.6s ease-in-out infinite;
+.starterIcon {
+  grid-area: icon;
+  box-sizing: border-box;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+}
+
+.starterTitle {
+  grid-area: title;
+  align-self: center;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.starterDescription {
+  grid-area: desc;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 400;
+}
+
+@media (max-width: 900px) {
+  .workbenchHeadline {
+    font-size: 32px;
+    line-height: 40px;
+  }
+
+  .starters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+@media (max-width: 600px) {
+  .root {
+    padding: 0 16px;
+  }
+
+  .workbenchHeadline {
+    font-size: 28px;
+    line-height: 36px;
+    column-gap: 10px;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .starters {
+    gap: 8px;
+  }
+
+  .starter {
+    column-gap: 8px;
+    row-gap: 6px;
+    padding: 10px;
+  }
+
+  .starterIcon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+  }
+
+  .starterDescription {
+    font-size: 11px;
+    line-height: 16px;
+  }
+
+}
+
+@media (max-width: 520px) {
+  .starter {
+    grid-template-columns: 30px minmax(0, 1fr);
+    grid-template-areas: 'icon title';
+    align-items: center;
+    row-gap: 0;
+  }
+
+  .starterTitle {
+    line-height: 18px;
+  }
+
+  .starterDescription {
+    display: none;
+  }
+}
+
 
 /* Workspace row sits 12px above the input card (figma y80 → y112). */
 .body {

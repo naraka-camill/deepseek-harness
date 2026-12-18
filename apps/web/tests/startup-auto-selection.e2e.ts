@@ -43,13 +43,11 @@ describe('web e2e: startup auto-selection', () => {
     await page.locator(`${ROOT_PHASE}[data-phase="hero"]`).waitFor({ timeout: 15_000 })
     const headline = page.getByText('Into the Unknown', { exact: true })
     // The headline text sits in its own span inside the title group, below the
-    // headline slot's layout-neutral outlets; the fish hitbox precedes the group.
-    const fishHitbox = headline.locator('xpath=ancestor::span[preceding-sibling::span][1]/preceding-sibling::span[1]')
-    const fish = fishHitbox.locator('svg')
-    expect(await fish.evaluate(node => getComputedStyle(node).color))
+    // headline slot's layout-neutral outlets; the Kinwork mark precedes the group.
+    const brandMark = headline.locator('xpath=ancestor::span[preceding-sibling::span][1]/preceding-sibling::span[1]')
+    const mark = brandMark.locator('svg')
+    expect(await mark.evaluate(node => getComputedStyle(node).color))
       .toBe(await headline.evaluate(node => getComputedStyle(node).color))
-    await fishHitbox.hover()
-    expect(await fish.evaluate(node => getComputedStyle(node).animationName)).not.toBe('none')
     await page.evaluate(() => {
       const refs = {
         root: document.querySelector('div[data-phase="hero"]'),

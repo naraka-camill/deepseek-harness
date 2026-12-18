@@ -145,7 +145,7 @@ it('lists the servers of each tool\'s file by name, one tool at a time, imports 
   await dialog.getByText('已选 7 个', { exact: true }).waitFor()
   await confirm.click()
   const question = page.getByRole('dialog', { name: '运行本地命令？', exact: true })
-  await question.getByText('导入后，DSH 会以你的用户权限在本机运行“node server.js”，不经过沙箱。只导入你信任的命令。', { exact: true }).waitFor()
+  await question.getByText('导入后，Kinwork 会以你的用户权限在本机运行“node server.js”，不经过沙箱。只导入你信任的命令。', { exact: true }).waitFor()
   const acknowledged = question.getByRole('button', { name: '导入', exact: true })
   expect(await acknowledged.isDisabled()).toBe(true)
   await question.getByRole('checkbox', { name: '我了解这个命令会以我的权限运行', exact: true }).check()
