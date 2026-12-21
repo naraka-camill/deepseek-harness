@@ -52,6 +52,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | Enabled through the Change requests & worktrees bundle on Web and Desktop; other profiles can select the standalone bundle. `enter_worktree` moves the Session into the worktree a name selects in the pool of the checkout it works in, creating a new branch and checkout from a pinned local commit under existing write permissions when none has that name. `exit_worktree` returns the Session to the checkout it came from; the branch and checkout remain. |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
+| `@deepseek-ai/dsh-client-ui-cad-quotation` | `cad_quotation`, `cad_quote_workflow` | `ctx.tools`, `owner-authenticated workbench API for the Host-persisted case store` | `tool/call`, `tool/result`, `the CAD quotation cases file on mutating actions` | - | The same durable cases are edited from the dsh-web-app CAD quotation workbench; results omit preview SVG data. |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -3024,3 +3025,164 @@ Search the web for current information. Returns an optional summary answer and a
 Source: [`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
 
 web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.
+
+<a id="deepseek-aidsh-client-ui-cad-quotation"></a>
+
+## `@deepseek-ai/dsh-client-ui-cad-quotation`
+
+### `cad_quotation`
+
+Read and edit saved CAD door quotation cases. list_cases returns summaries; create_case creates one; import_drawing reads a local .dxf or .dwg file into a case and extracts door rows; get_case returns door lines and computed quote; add_manual_door adds an unconfirmed line; update_door edits dimensions, quantity, price, note or review status; delete_door removes a line; update_quote_settings changes quote inputs. Only confirmed doors enter the quote. For the fixed parse→classify→price→annotate pipeline use cad_quote_workflow.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Operation to perform.",
+      "enum": [
+        "list_cases",
+        "create_case",
+        "import_drawing",
+        "get_case",
+        "add_manual_door",
+        "update_door",
+        "delete_door",
+        "set_door_status",
+        "update_quote_settings"
+      ]
+    },
+    "caseId": {
+      "type": "string",
+      "description": "Case id returned by list_cases or create_case."
+    },
+    "doorId": {
+      "type": "string",
+      "description": "Door line id from get_case for update, delete, or status operations."
+    },
+    "name": {
+      "type": "string",
+      "description": "New quote name for create_case."
+    },
+    "customer": {
+      "type": "string",
+      "description": "Optional customer name for create_case."
+    },
+    "filePath": {
+      "type": "string",
+      "description": "Absolute path of a local .dxf or .dwg file for import_drawing."
+    },
+    "type": {
+      "type": "string",
+      "description": "Door model or block name for add_manual_door or update_door."
+    },
+    "widthMm": {
+      "type": "number",
+      "description": "Door opening width in millimetres."
+    },
+    "heightMm": {
+      "type": "number",
+      "description": "Door opening height in millimetres."
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Positive whole-number quantity."
+    },
+    "unitPrice": {
+      "type": "number",
+      "description": "Unit price in CNY."
+    },
+    "status": {
+      "type": "string",
+      "description": "Review state.",
+      "enum": [
+        "pending",
+        "confirmed",
+        "ignored"
+      ]
+    },
+    "taxRatePct": {
+      "type": "number",
+      "description": "Tax rate from 0 to 100."
+    },
+    "discountPct": {
+      "type": "number",
+      "description": "Discount from 0 to 100."
+    },
+    "installationPerDoor": {
+      "type": "number",
+      "description": "Installation charge per door in CNY."
+    },
+    "remark": {
+      "type": "string",
+      "description": "Quote note for update_quote_settings."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/client/ui-cad-quotation/src/host/tools.ts`](../packages/client/ui-cad-quotation/src/host/tools.ts)
+
+### `cad_quote_workflow`
+
+Run the fixed versioned CAD door quotation pipeline for one saved case: snapshot → classify standard/non-standard → price → annotate a new DXF → commit. Same inputs and price book produce the same outputDigest. The instruction may set bounded options such as confirming complete doors, annotation, tax, discount, and installation; models never choose nodes. Use cad_quotation first to create/import a case and inspect its doors.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Workflow operation.",
+      "enum": [
+        "run",
+        "list_runs",
+        "get_run"
+      ]
+    },
+    "caseId": {
+      "type": "string",
+      "description": "Saved case id for run or list_runs."
+    },
+    "runId": {
+      "type": "string",
+      "description": "Run id for get_run."
+    },
+    "instruction": {
+      "type": "string",
+      "description": "Natural-language options, for example: 确认尺寸完整的门，按标准价报价并标注，税率13%，安装费50元。"
+    },
+    "autoConfirm": {
+      "type": "boolean",
+      "description": "Explicit override: confirm complete pending doors before pricing."
+    },
+    "annotate": {
+      "type": "boolean",
+      "description": "Explicit override: produce an annotated DXF."
+    },
+    "taxRatePct": {
+      "type": "number",
+      "description": "Explicit override: tax rate 0–100."
+    },
+    "discountPct": {
+      "type": "number",
+      "description": "Explicit override: discount percent 0–100."
+    },
+    "installationPerDoor": {
+      "type": "number",
+      "description": "Explicit override: installation fee per door in CNY."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/client/ui-cad-quotation/src/host/tools.ts`](../packages/client/ui-cad-quotation/src/host/tools.ts)
+
+The same durable cases are edited from the dsh-web-app CAD quotation workbench; results omit preview SVG data.

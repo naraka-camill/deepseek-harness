@@ -3,14 +3,14 @@
 # After editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/bundle/sdk-preset/README.md
 /:
-  en: 4009a4504cc3c5af
-  zh: 3f87df2685b5f1bb
+  en: f42a9e2694342d9c
+  zh: a3c8ddc63036d9ef
 /deepseek-ai-dsh-sdk-preset:
   en: 6504f62d7a47511e
   zh: 3683b818b35e0dc1
 /deepseek-ai-dsh-sdk-preset/summary:
-  en: 458a4f1c6445049f
-  zh: 957812e15d068210
+  en: 3cff34388b498f6f
+  zh: 5089aabf186c14fd
 /deepseek-ai-dsh-sdk-preset/table-of-contents:
   en: d152484eb41ac6b4
   zh: 09388d293f9be9cb

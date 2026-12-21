@@ -42,6 +42,7 @@
     "presets/ptc.patch.yml",
     "presets/minimal.patch.yml",
     "presets/cordis.patch.yml",
+    "presets/cad-quotation.patch.yml",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
@@ -58,7 +59,8 @@
         "./presets/chat.patch.yml",
         "./presets/ptc.patch.yml",
         "./presets/minimal.patch.yml",
-        "./presets/cordis.patch.yml"
+        "./presets/cordis.patch.yml",
+        "./presets/cad-quotation.patch.yml"
       ]
     }
   },
@@ -229,6 +231,7 @@
     "@deepseek-ai/dsh-client-ui-action-cards": "workspace:*",
     "@deepseek-ai/dsh-creation-recommendations": "workspace:*",
     "@deepseek-ai/dsh-client-ui-creation-recommendations": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-cad-quotation": "workspace:*",
     "@deepseek-ai/dsh-plugin-recommendations": "workspace:*",
     "@deepseek-ai/dsh-client-ui-plugin-recommendations": "workspace:*",
     "@deepseek-ai/dsh-client-ui-react": "workspace:*",

@@ -56,6 +56,7 @@
 | `@deepseek-ai/dsh-experimental-tool-worktree` | `enter_worktree`, `exit_worktree` | `ctx.tools`, `ctx.worktrees`, `a calling Agent` | `tool/call`, `Git branch and checkout`, `workspace-root/change`, `tool/result` | - | 在 Web 和 Desktop 上通过变更请求与工作树组合包启用；其他 profile 可以选择独立组合包。`enter_worktree` 把 Session 移入名称在它所在检出的池中选中的工作树，没有同名工作树时在现有写权限下从固定的本地提交创建新分支与检出目录。`exit_worktree` 把 Session 送回它来自的检出目录；分支与检出目录保留。 |
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
+| `@deepseek-ai/dsh-client-ui-cad-quotation` | `cad_quotation`, `cad_quote_workflow` | `ctx.tools`, `owner-authenticated workbench API for the Host-persisted case store` | `tool/call`, `tool/result`, `the CAD quotation cases file on mutating actions` | - | 同一批持久化项目也由 dsh-web-app 的 CAD 门制报价工作台编辑；结果不包含预览 SVG 数据。 |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -3030,3 +3031,164 @@ todo_write 是会话所有的状态；UI 将最新的 todo/write 事件渲染为
 来源：[`packages/web/tool-web/src/index.ts`](../packages/web/tool-web/src/index.ts)
 
 web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。
+
+<a id="deepseek-aidsh-client-ui-cad-quotation"></a>
+
+## `@deepseek-ai/dsh-client-ui-cad-quotation`
+
+### `cad_quotation`
+
+读取并编辑已保存的 CAD 门制报价项目。`list_cases` 返回汇总；`create_case` 新建项目；`import_drawing` 把本地 .dxf/.dwg 文件导入项目并提取门行；`get_case` 返回门行与当前计算；`add_manual_door` 新增待确认门行；`update_door` 修改尺寸、数量、单价、备注或审核状态；`delete_door` 删除门行；`update_quote_settings` 修改报价输入。只有已确认的门计入报价。固定解析→判型→计价→标注流水线请使用 `cad_quote_workflow`。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Operation to perform.",
+      "enum": [
+        "list_cases",
+        "create_case",
+        "import_drawing",
+        "get_case",
+        "add_manual_door",
+        "update_door",
+        "delete_door",
+        "set_door_status",
+        "update_quote_settings"
+      ]
+    },
+    "caseId": {
+      "type": "string",
+      "description": "Case id returned by list_cases or create_case."
+    },
+    "doorId": {
+      "type": "string",
+      "description": "Door line id from get_case for update, delete, or status operations."
+    },
+    "name": {
+      "type": "string",
+      "description": "New quote name for create_case."
+    },
+    "customer": {
+      "type": "string",
+      "description": "Optional customer name for create_case."
+    },
+    "filePath": {
+      "type": "string",
+      "description": "Absolute path of a local .dxf or .dwg file for import_drawing."
+    },
+    "type": {
+      "type": "string",
+      "description": "Door model or block name for add_manual_door or update_door."
+    },
+    "widthMm": {
+      "type": "number",
+      "description": "Door opening width in millimetres."
+    },
+    "heightMm": {
+      "type": "number",
+      "description": "Door opening height in millimetres."
+    },
+    "quantity": {
+      "type": "number",
+      "description": "Positive whole-number quantity."
+    },
+    "unitPrice": {
+      "type": "number",
+      "description": "Unit price in CNY."
+    },
+    "status": {
+      "type": "string",
+      "description": "Review state.",
+      "enum": [
+        "pending",
+        "confirmed",
+        "ignored"
+      ]
+    },
+    "taxRatePct": {
+      "type": "number",
+      "description": "Tax rate from 0 to 100."
+    },
+    "discountPct": {
+      "type": "number",
+      "description": "Discount from 0 to 100."
+    },
+    "installationPerDoor": {
+      "type": "number",
+      "description": "Installation charge per door in CNY."
+    },
+    "remark": {
+      "type": "string",
+      "description": "Quote note for update_quote_settings."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/client/ui-cad-quotation/src/host/tools.ts`](../packages/client/ui-cad-quotation/src/host/tools.ts)
+
+### `cad_quote_workflow`
+
+为已保存项目运行固定的带版本 CAD 门制报价流水线：快照 → 标准/非标判型 → 计价 → 生成标注 DXF → 提交。相同输入与价目表产生相同 outputDigest。指令可设置确认尺寸完整的门、标注、税率、折扣与安装费等受约束选项；模型不选择节点。先使用 cad_quotation 创建/导入项目并检查门行。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Workflow operation.",
+      "enum": [
+        "run",
+        "list_runs",
+        "get_run"
+      ]
+    },
+    "caseId": {
+      "type": "string",
+      "description": "Saved case id for run or list_runs."
+    },
+    "runId": {
+      "type": "string",
+      "description": "Run id for get_run."
+    },
+    "instruction": {
+      "type": "string",
+      "description": "Natural-language options, for example: 确认尺寸完整的门，按标准价报价并标注，税率13%，安装费50元。"
+    },
+    "autoConfirm": {
+      "type": "boolean",
+      "description": "Explicit override: confirm complete pending doors before pricing."
+    },
+    "annotate": {
+      "type": "boolean",
+      "description": "Explicit override: produce an annotated DXF."
+    },
+    "taxRatePct": {
+      "type": "number",
+      "description": "Explicit override: tax rate 0–100."
+    },
+    "discountPct": {
+      "type": "number",
+      "description": "Explicit override: discount percent 0–100."
+    },
+    "installationPerDoor": {
+      "type": "number",
+      "description": "Explicit override: installation fee per door in CNY."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/client/ui-cad-quotation/src/host/tools.ts`](../packages/client/ui-cad-quotation/src/host/tools.ts)
+
+同一批持久化项目也由 dsh-web-app 的 CAD 门制报价工作台编辑；结果不包含预览 SVG 数据。

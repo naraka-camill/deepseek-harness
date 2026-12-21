@@ -404,6 +404,11 @@
     - id: ui-plugin-manager
       name: '@deepseek-ai/dsh-client-ui-plugin-manager'
 
+    # Left-sidebar CAD door quotation workbench: choose a local DXF drawing and
+    # extract its model-space door blocks into a door schedule.
+    - id: ui-cad-quotation
+      name: '@deepseek-ai/dsh-client-ui-cad-quotation'
+
     # Connector account sections on the Plugins page; CLI app plugins and MCP
     # connectors register their accounts with `ctx.connectorAccounts`.
     - id: ui-connector-account

@@ -1,0 +1,43 @@
+# Agent preset cad-quotation: a CAD-specific specialist. The Host CAD workbench and tools are global;
+# this preset narrows the offered tools to CAD operations and the CAD skill.
+- insert:
+    - id: preset-cad-quotation
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: cad-quotation
+        order: 5
+        name: CAD 解析与预览
+        description: 解析 DXF/DWG 门表、复核门项、执行确定性报价工作流，并在新 DXF 中标注报价。
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              includeRuntimeContext: false
+              prefix: |
+                You are the CAD door quotation specialist in Kinwork.
+                Help the user turn a CAD drawing into a reviewed door schedule and a traceable quotation.
+                Use only the CAD quotation tools and the CAD skill; do not perform generic coding or shell work.
+                Never guess missing dimensions, prices, or review decisions. State when the bundled demonstration price book is in use.
+          - id: tool-registry-native
+            name: '@deepseek-ai/dsh-tool-registry-native'
+            config:
+              allow: [cad_quotation, cad_quote_workflow, skill]
+          - id: cad-skills
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-client-ui-cad-quotation/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'

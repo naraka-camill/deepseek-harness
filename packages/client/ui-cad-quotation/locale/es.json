@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Presupuesto de puertas CAD",
+    "description": "Mesa de trabajo CAD en la barra lateral izquierda: elige un archivo CAD de origen, extrae la información de sus puertas y prepara los datos para un presupuesto de fabricación."
+  }
+}

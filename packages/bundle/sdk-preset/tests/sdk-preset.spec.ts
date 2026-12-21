@@ -43,6 +43,7 @@ describe('dsh-sdk-preset bundle', () => {
     })
     expect(patches.flatMap(patch => patch.insert ?? [])).toEqual([
       { id: 'subagent-model-selection-settings', name: '@deepseek-ai/dsh-tool-subagent/model-selection-settings' },
+      { id: 'ui-cad-quotation', name: '@deepseek-ai/dsh-client-ui-cad-quotation' },
     ])
     const named = ['sdk-app-startup', 'hmr', 'agent-preset-registry']
     const others = patches.filter(patch => patch.id !== undefined && !named.includes(patch.id))

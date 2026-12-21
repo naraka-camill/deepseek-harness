@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "CAD door quotation",
+    "description": "The left-sidebar CAD workbench: choose a CAD source file, extract its door information, and prepare the data for a door manufacturing quote."
+  }
+}

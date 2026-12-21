@@ -794,6 +794,24 @@ const TOOL_PACKAGES: ToolPackage[] = [
     note:
       'web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps.',
   },
+  {
+    pkg: '@deepseek-ai/dsh-client-ui-cad-quotation',
+    dir: 'ui-cad-quotation',
+    source: 'packages/client/ui-cad-quotation/src/host/tools.ts',
+    requires: ['ctx.tools', 'owner-authenticated workbench API for the Host-persisted case store'],
+    writes: ['tool/call', 'tool/result', 'the CAD quotation cases file on mutating actions'],
+    async mount(ctx) {
+      // This tool lives in a Client/Host UI package outside the host aggregate's source inclusion.
+      const toolsModule = await import(new URL('../packages/client/ui-cad-quotation/src/host/tools.ts', import.meta.url).href) as {
+        registerCadQuotationTools: (context: Context, store: unknown) => void
+      }
+      const storeModule = await import(new URL('../packages/client/ui-cad-quotation/src/host/store.ts', import.meta.url).href) as {
+        CadQuotationStore: new (root: string) => unknown
+      }
+      toolsModule.registerCadQuotationTools(ctx, new storeModule.CadQuotationStore(resolve(root, '.tmp/tool-catalog/cad-quotation')))
+    },
+    note: 'The same durable cases are edited from the dsh-web-app CAD quotation workbench; results omit preview SVG data.',
+  },
 ]
 
 /** One package's contribution to the catalog: its schemas plus attribution. */

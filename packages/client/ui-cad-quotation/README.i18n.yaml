@@ -1,0 +1,58 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-cad-quotation/README.md
+/:
+  en: 898f73e855c10f98
+  zh: 8ff602a2fe3c27db
+/deepseek-ai-dsh-client-ui-cad-quotation:
+  en: 6eb48bbae9601eb1
+  zh: 6fba6ec7314c810e
+/deepseek-ai-dsh-client-ui-cad-quotation/summary:
+  en: 6f34354735945c43
+  zh: c89653e2b815f383
+/deepseek-ai-dsh-client-ui-cad-quotation/table-of-contents:
+  en: d152484eb41ac6b4
+  zh: d152484eb41ac6b4
+/deepseek-ai-dsh-client-ui-cad-quotation/use-this-package:
+  en: 35b1ce73e5decc61
+  zh: edbf369d788ae230
+/deepseek-ai-dsh-client-ui-cad-quotation/use-this-package/quote-calculation:
+  en: 75215aa3e7be33e9
+  zh: af27b77d01a7c2c4
+/deepseek-ai-dsh-client-ui-cad-quotation/use-this-package/deterministic-quotation-workflow:
+  en: 09db82dd1cf9e179
+  zh: d53c74157662db31
+/deepseek-ai-dsh-client-ui-cad-quotation/use-this-package/price-book-and-recognition-rules:
+  en: e1f7fde99835cb69
+  zh: 13e5dc657cd52022
+/deepseek-ai-dsh-client-ui-cad-quotation/use-this-package/cad-specialist-preset:
+  en: 5609bb154865dd4d
+  zh: d092836ab2722176
+/deepseek-ai-dsh-client-ui-cad-quotation/understand-the-implementation:
+  en: 1e19caa8849a45b2
+  zh: 6341c5548a3bc539
+/deepseek-ai-dsh-client-ui-cad-quotation/further-exploration:
+  en: 9e588481f39c14e9
+  zh: 77a65adf437ff7b0
+/deepseek-ai-dsh-client-ui-cad-quotation/model-experience:
+  en: 215e7ba838619b7b
+  zh: 215e7ba838619b7b
+/deepseek-ai-dsh-client-ui-cad-quotation/model-experience/tool-schemas-and-results:
+  en: cadc497841430a21
+  zh: cadc497841430a21
+/deepseek-ai-dsh-client-ui-cad-quotation/model-experience/tool-schemas-and-results/what-the-model-sees:
+  en: 1c2e9e5f64e1ffe9
+  zh: 0a824e8a883d0178
+/deepseek-ai-dsh-client-ui-cad-quotation/model-experience/tool-schemas-and-results/token-effect:
+  en: d797d6904ad4a0e8
+  zh: 8b97795716ba980a
+/deepseek-ai-dsh-client-ui-cad-quotation/model-experience/tool-schemas-and-results/kv-cache-effect:
+  en: d5f1993a6431d28a
+  zh: 1e3fa254c944406a
+/deepseek-ai-dsh-client-ui-cad-quotation/known-limitations-and-deferred-work:
+  en: 0df97408b1c66e43
+  zh: 08260e626645d35f
+/deepseek-ai-dsh-client-ui-cad-quotation/known-limitations-and-deferred-work/dev-note:
+  en: e67f633dc6fe7773
+  zh: 27dcf70e31303ee6
