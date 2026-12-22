@@ -1,0 +1,52 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/client/ui-travel-audit/README.md
+/:
+  en: 184482947ecbf785
+  zh: 422578bd621ff2ad
+/deepseek-ai-dsh-client-ui-travel-audit:
+  en: 9a24cb9ec0dc1367
+  zh: 65656b10dabb80b8
+/deepseek-ai-dsh-client-ui-travel-audit/summary:
+  en: 1bc35b236d6e6597
+  zh: 099e73fb463d3f9b
+/deepseek-ai-dsh-client-ui-travel-audit/table-of-contents:
+  en: b0a5f620e02b28cf
+  zh: b0a5f620e02b28cf
+/deepseek-ai-dsh-client-ui-travel-audit/use-this-package:
+  en: 3140dac91c7f3bea
+  zh: 95d0a60de9bd6139
+/deepseek-ai-dsh-client-ui-travel-audit/use-this-package/dingtalk-approvals-and-xiaobu-attendance:
+  en: 12bfa73b7a71986f
+  zh: 32d75059191a9fc8
+/deepseek-ai-dsh-client-ui-travel-audit/use-this-package/deterministic-audit-workflow:
+  en: b71a6ceb2cb43de6
+  zh: d50838029e60d5a4
+/deepseek-ai-dsh-client-ui-travel-audit/understand-the-implementation:
+  en: 45fea4a54a00cdcb
+  zh: d0d323dbedaad5aa
+/deepseek-ai-dsh-client-ui-travel-audit/further-exploration:
+  en: 44da8450e5f00489
+  zh: cf9112195ad630da
+/deepseek-ai-dsh-client-ui-travel-audit/model-experience:
+  en: 215e7ba838619b7b
+  zh: 215e7ba838619b7b
+/deepseek-ai-dsh-client-ui-travel-audit/model-experience/tool-schemas-and-results:
+  en: cadc497841430a21
+  zh: cadc497841430a21
+/deepseek-ai-dsh-client-ui-travel-audit/model-experience/tool-schemas-and-results/what-the-model-sees:
+  en: 28077eaa5c551d86
+  zh: 2e1d9516d5d3cd66
+/deepseek-ai-dsh-client-ui-travel-audit/model-experience/tool-schemas-and-results/token-effect:
+  en: 6948b12a65f458be
+  zh: a217e54969f9eb3d
+/deepseek-ai-dsh-client-ui-travel-audit/model-experience/tool-schemas-and-results/kv-cache-effect:
+  en: 2e3316cf849200c7
+  zh: 763e9a973662976c
+/deepseek-ai-dsh-client-ui-travel-audit/known-limitations-and-deferred-work:
+  en: 609838edba2b6ab9
+  zh: 1dbc93579ea57c77
+/deepseek-ai-dsh-client-ui-travel-audit/known-limitations-and-deferred-work/dev-note:
+  en: 576c449834298f0e
+  zh: 284dd4968e562dee

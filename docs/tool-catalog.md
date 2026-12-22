@@ -53,6 +53,7 @@ This table connects model-visible tool names to the plugin package and service s
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`, `web_search` | `ctx.tools`, `ctx.web`, `ctx.systemPrompt`, `ctx.agents` | `tool/call`, `tool/result` | - | web_search and web_fetch keep provider selection behind ctx.web so model-visible schemas stay stable across backend swaps. |
 | `@deepseek-ai/dsh-client-ui-cad-quotation` | `cad_quotation`, `cad_quote_workflow` | `ctx.tools`, `owner-authenticated workbench API for the Host-persisted case store` | `tool/call`, `tool/result`, `the CAD quotation cases file on mutating actions` | - | The same durable cases are edited from the dsh-web-app CAD quotation workbench; results omit preview SVG data. |
+| `@deepseek-ai/dsh-client-ui-travel-audit` | `travel_audit` | `ctx.tools`, `owner-authenticated workbench API for the Host-persisted case store` | `tool/call`, `tool/result`, `the travel audit state file on mutating actions` | - | The same durable cases are reviewed from the dsh-web-app Travel audit workbench; findings include evidence coordinates and deterministic digests. |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -3186,3 +3187,64 @@ Run the fixed versioned CAD door quotation pipeline for one saved case: snapshot
 Source: [`packages/client/ui-cad-quotation/src/host/tools.ts`](../packages/client/ui-cad-quotation/src/host/tools.ts)
 
 The same durable cases are edited from the dsh-web-app CAD quotation workbench; results omit preview SVG data.
+
+<a id="deepseek-aidsh-client-ui-travel-audit"></a>
+
+## `@deepseek-ai/dsh-client-ui-travel-audit`
+
+### `travel_audit`
+
+Read and run the deterministic travel-expense reimbursement audit workbench. list_cases returns summaries; create_case starts a case; import_directory loads a local folder of XLSX/PDF/image attachments and extracts claim/invoice facts; set_standard imports the mileage/accommodation subsidy workbook; get_case returns extracted claim facts, invoices, and the matched standard row; run_audit executes the fixed versioned rules and returns pass/fail/manual findings with evidence; list_runs and get_run read immutable run history. Rules and manual overrides are never chosen by the model.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Operation to perform.",
+      "enum": [
+        "list_cases",
+        "create_case",
+        "import_directory",
+        "set_standard",
+        "get_case",
+        "run_audit",
+        "list_runs",
+        "get_run"
+      ]
+    },
+    "caseId": {
+      "type": "string",
+      "description": "Case id from list_cases or create_case."
+    },
+    "runId": {
+      "type": "string",
+      "description": "Run id from run_audit or list_runs for get_run."
+    },
+    "name": {
+      "type": "string",
+      "description": "Case name for create_case."
+    },
+    "applicant": {
+      "type": "string",
+      "description": "Applicant name for create_case."
+    },
+    "directory": {
+      "type": "string",
+      "description": "Absolute directory path of extracted reimbursement attachments for import_directory."
+    },
+    "filePath": {
+      "type": "string",
+      "description": "Absolute path of the reimbursement standard .xlsx for set_standard."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/client/ui-travel-audit/src/host/tools.ts`](../packages/client/ui-travel-audit/src/host/tools.ts)
+
+The same durable cases are reviewed from the dsh-web-app Travel audit workbench; findings include evidence coordinates and deterministic digests.

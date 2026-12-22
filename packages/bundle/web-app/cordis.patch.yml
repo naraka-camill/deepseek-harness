@@ -409,6 +409,11 @@
     - id: ui-cad-quotation
       name: '@deepseek-ai/dsh-client-ui-cad-quotation'
 
+    # Left-sidebar travel expense audit workbench: import reimbursement materials,
+    # inspect evidence, and run the deterministic versioned audit rules.
+    - id: ui-travel-audit
+      name: '@deepseek-ai/dsh-client-ui-travel-audit'
+
     # Connector account sections on the Plugins page; CLI app plugins and MCP
     # connectors register their accounts with `ctx.connectorAccounts`.
     - id: ui-connector-account

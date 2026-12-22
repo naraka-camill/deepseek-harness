@@ -62,6 +62,7 @@
     { "path": "./packages/client/ui-action-cards" },
     { "path": "./packages/client/ui-creation-recommendations" },
     { "path": "./packages/client/ui-cad-quotation" },
+    { "path": "./packages/client/ui-travel-audit" },
     { "path": "./packages/experimental/client-ui-connectors/tsconfig.client.json" },
     { "path": "./packages/experimental/client-ui-exec-host/tsconfig.client.json" },
     { "path": "./packages/client/ui-plugin-recommendations" },

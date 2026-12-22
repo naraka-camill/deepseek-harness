@@ -812,6 +812,24 @@ const TOOL_PACKAGES: ToolPackage[] = [
     },
     note: 'The same durable cases are edited from the dsh-web-app CAD quotation workbench; results omit preview SVG data.',
   },
+  {
+    pkg: '@deepseek-ai/dsh-client-ui-travel-audit',
+    dir: 'ui-travel-audit',
+    source: 'packages/client/ui-travel-audit/src/host/tools.ts',
+    requires: ['ctx.tools', 'owner-authenticated workbench API for the Host-persisted case store'],
+    writes: ['tool/call', 'tool/result', 'the travel audit state file on mutating actions'],
+    async mount(ctx) {
+      // This tool lives in a Client/Host UI package outside the host aggregate's source inclusion.
+      const toolsModule = await import(new URL('../packages/client/ui-travel-audit/src/host/tools.ts', import.meta.url).href) as {
+        registerTravelAuditTools: (context: Context, store: unknown) => void
+      }
+      const storeModule = await import(new URL('../packages/client/ui-travel-audit/src/host/store.ts', import.meta.url).href) as {
+        TravelAuditStore: new (root: string) => unknown
+      }
+      toolsModule.registerTravelAuditTools(ctx, new storeModule.TravelAuditStore(resolve(root, '.tmp/tool-catalog/travel-audit')))
+    },
+    note: 'The same durable cases are reviewed from the dsh-web-app Travel audit workbench; findings include evidence coordinates and deterministic digests.',
+  },
 ]
 
 /** One package's contribution to the catalog: its schemas plus attribution. */

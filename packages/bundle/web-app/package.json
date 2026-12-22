@@ -232,6 +232,7 @@
     "@deepseek-ai/dsh-creation-recommendations": "workspace:*",
     "@deepseek-ai/dsh-client-ui-creation-recommendations": "workspace:*",
     "@deepseek-ai/dsh-client-ui-cad-quotation": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-travel-audit": "workspace:*",
     "@deepseek-ai/dsh-plugin-recommendations": "workspace:*",
     "@deepseek-ai/dsh-client-ui-plugin-recommendations": "workspace:*",
     "@deepseek-ai/dsh-client-ui-react": "workspace:*",

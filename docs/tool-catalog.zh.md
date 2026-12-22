@@ -57,6 +57,7 @@
 | `@deepseek-ai/dsh-tool-workspace-dependencies` | `load_workspace_dependencies` | `ctx.tools` | `tool/call`, `tool/result` | - | - |
 | `@deepseek-ai/dsh-tool-web` | `web_fetch`、`web_search` | `ctx.tools`、`ctx.web`、`ctx.systemPrompt`、`ctx.agents` | `tool/call`、`tool/result` | - | web_search 和 web_fetch 将提供方选择置于 ctx.web 之后，使模型可见 schema 在更换后端时保持稳定。 |
 | `@deepseek-ai/dsh-client-ui-cad-quotation` | `cad_quotation`, `cad_quote_workflow` | `ctx.tools`, `owner-authenticated workbench API for the Host-persisted case store` | `tool/call`, `tool/result`, `the CAD quotation cases file on mutating actions` | - | 同一批持久化项目也由 dsh-web-app 的 CAD 门制报价工作台编辑；结果不包含预览 SVG 数据。 |
+| `@deepseek-ai/dsh-client-ui-travel-audit` | `travel_audit` | `ctx.tools`, `owner-authenticated workbench API for the Host-persisted case store` | `tool/call`, `tool/result`, `the travel audit state file on mutating actions` | - | 同一批持久化案件也由 dsh-web-app 的差旅报销工作台审核；审核要点包含证据坐标和确定性摘要。 |
 
 <a id="deepseek-aidsh-im"></a>
 
@@ -3192,3 +3193,64 @@ Source: [`packages/client/ui-cad-quotation/src/host/tools.ts`](../packages/clien
 Source: [`packages/client/ui-cad-quotation/src/host/tools.ts`](../packages/client/ui-cad-quotation/src/host/tools.ts)
 
 同一批持久化项目也由 dsh-web-app 的 CAD 门制报价工作台编辑；结果不包含预览 SVG 数据。
+
+<a id="deepseek-aidsh-client-ui-travel-audit"></a>
+
+## `@deepseek-ai/dsh-client-ui-travel-audit`
+
+### `travel_audit`
+
+读取并运行确定性的差旅报销审核工作台。list_cases 返回摘要；create_case 新建案件；import_directory 读取本机已解压的 XLSX/PDF/图片附件目录并解析报销表/发票事实；set_standard 导入里程/住宿补贴标准工作簿；get_case 返回解析的报销事实、票据和匹配标准行；run_audit 运行固定版本规则并返回带证据的通过/错误/人工核对要点；list_runs 与 get_run 读取不可变运行历史。规则与手工覆盖不由模型选择。
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "description": "Operation to perform.",
+      "enum": [
+        "list_cases",
+        "create_case",
+        "import_directory",
+        "set_standard",
+        "get_case",
+        "run_audit",
+        "list_runs",
+        "get_run"
+      ]
+    },
+    "caseId": {
+      "type": "string",
+      "description": "Case id from list_cases or create_case."
+    },
+    "runId": {
+      "type": "string",
+      "description": "Run id from run_audit or list_runs for get_run."
+    },
+    "name": {
+      "type": "string",
+      "description": "Case name for create_case."
+    },
+    "applicant": {
+      "type": "string",
+      "description": "Applicant name for create_case."
+    },
+    "directory": {
+      "type": "string",
+      "description": "Absolute directory path of extracted reimbursement attachments for import_directory."
+    },
+    "filePath": {
+      "type": "string",
+      "description": "Absolute path of the reimbursement standard .xlsx for set_standard."
+    }
+  },
+  "required": [
+    "action"
+  ]
+}
+```
+
+Source: [`packages/client/ui-travel-audit/src/host/tools.ts`](../packages/client/ui-travel-audit/src/host/tools.ts)
+
+同一批持久化案件也由 dsh-web-app 的差旅报销工作台审核；审核要点包含证据坐标和确定性摘要。
