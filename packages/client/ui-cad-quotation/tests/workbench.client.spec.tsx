@@ -301,7 +301,7 @@ it('keeps continuous zoom on the transform layer and rasterizes after 400 ms idl
   expect(stage.style.transform).toContain('scale(1.5)')
   expect(stage.style.width).toBe('800px')
 
-  await act(async () => { await vi.advanceTimersByTimeAsync(1) })
+  await act(async () => { await vi.advanceTimersToNextTimerAsync() })
   expect(stage.style.transform).toContain('scale(1)')
   expect(stage.style.width).toBe('1200px')
 })

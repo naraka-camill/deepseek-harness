@@ -9,6 +9,7 @@ import { SAMPLE_DXF } from '../src/client/cad/demo.ts'
 import { parseDxfDoors } from '../src/client/cad/parser.ts'
 import { DEFAULT_QUOTE_SETTINGS, type CadCaseDetail } from '../src/domain.ts'
 import { annotateDxfText } from '../src/host/annotate-dxf.ts'
+import { layoutCadCallouts } from '../src/callout-layout.ts'
 import { canonicalJson, digestJson, runCadQuoteWorkflow } from '../src/host/workflow-engine.ts'
 import { CadQuotationStore } from '../src/host/store.ts'
 import { DEMO_PRICE_BOOK, priceCadDoor } from '../src/pricing.ts'
@@ -72,7 +73,7 @@ it('produces the same business digests for equivalent fresh inputs and for a rep
   expect(run1.annotation.available).toBe(true)
   const annotated = s.getAnnotatedDxf(run1.id)?.toString('utf8') ?? ''
   expect(annotated).toContain('CAD-QUOTATION')
-  expect(annotated).toContain('CNY1280.00')
+  expect(annotated).toContain('Total CNY 14859.50')
   expect(parseDxfDoors(annotated).totalDoors).toBe(8)
   expect(s.getDxfText(first.case.id)).toBe(WITH_EXTRA)
   expect(createHash('sha256').update(WITH_EXTRA).digest('hex')).toBe(s.getCase(first.case.id)?.case.drawing?.sourceDigest)
@@ -129,17 +130,20 @@ it('preserves reviewed rows and manual lines when the drawing is uploaded again,
 })
 
 it('inserts annotation TEXT entities before ENDSEC and leaves the original door entity sequence readable', () => {
+  const layout = layoutCadCallouts([
+    { id: 'door-1', type: 'M0921', anchors: [[0.25, 0.2], [0.5, 0.4]] },
+  ], VIEWBOX)
   const result = annotateDxfText(SAMPLE_DXF, {
-    viewBox: VIEWBOX,
-    targets: [{ text: 'M0921 CNY1280.00', anchors: [[0.25, 0.2], [0.5, 0.4]] }],
-    summary: ['Quotation total CNY 100.00'],
+    viewBox: VIEWBOX, layout, summary: ['Quotation total CNY 100.00'],
   })
   expect(result).not.toBeNull()
   expect(result?.text).toContain('8\nCAD-QUOTATION')
   expect(result?.unplaced).toBe(0)
   expect(result?.textCount).toBe(3)
+  expect(result?.text).not.toContain('CNY1280.00')
+  expect(result?.text).toContain('\n0\nLINE\n8\nCAD-QUOTATION')
   expect(parseDxfDoors(result?.text ?? '').totalDoors).toBe(parseDxfDoors(SAMPLE_DXF).totalDoors)
-  expect(annotateDxfText('0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nEOF', { viewBox: VIEWBOX, targets: [], summary: [] })).toBeNull()
+  expect(annotateDxfText('0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nEOF', { viewBox: VIEWBOX, layout, summary: [] })).toBeNull()
 })
 
 it('rejects invalid explicit workflow options and has stable canonical JSON', () => {

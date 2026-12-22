@@ -10,6 +10,7 @@ import {
   type CadWorkflowPriceLine, type CadWorkflowRun, type CadWorkflowStep, type CadWorkflowStepId,
 } from '../workflow.ts'
 import { annotateDxfText } from './annotate-dxf.ts'
+import { buildCadCalloutOccupancy, layoutCadCallouts } from '../callout-layout.ts'
 import { parseDxfDoors } from '../client/cad/parser.ts'
 import { readDxfExtents, viewBoxFromExtents, viewBoxFromReport } from './dxf-extents.ts'
 import type { CadQuotationStore } from './store.ts'
@@ -112,10 +113,6 @@ function checkedOptions(compiled: CadWorkflowOptions, overrides: Partial<CadWork
   if (options.discountPct < 0 || options.discountPct > 100) throw new CadWorkflowError('invalid-workflow-options', 'discountPct must be between 0 and 100')
   if (options.installationPerDoor < 0 || options.installationPerDoor > 1_000_000) throw new CadWorkflowError('invalid-workflow-options', 'installationPerDoor must be between 0 and 1000000')
   return options
-}
-
-function labelFor(line: CadWorkflowPriceLine, index: number): string {
-  return `#${index + 1} ${line.model} ${line.widthMm}x${line.heightMm} Q${line.quantity} CNY${line.unitPrice.toFixed(2)} = CNY${line.amount.toFixed(2)}`
 }
 
 function annotationName(fileName: string, runId: string): string {
@@ -228,14 +225,19 @@ export function runCadQuoteWorkflow(
       const fallbackBox = viewBox ?? viewBoxFromReport(parseDxfDoors(dxfText))
       if (fallbackBox === null) {
         issues.push({ code: 'dxf-unavailable', doorId: null, detail: 'the drawing has no usable viewBox or extents' })
-      } else if (sortedLines.length > 0) {
-        const byId = new Map(current.doors.map(door => [door.id, door]))
-        const targets = sortedLines.map((line, index) => ({
-          text: labelFor(line, index), anchors: byId.get(line.doorId)?.anchors ?? [],
+      } else {
+        const doors = nextDoors.filter(door => door.status !== 'ignored').map(door => ({
+          id: door.id, type: door.type, anchors: door.anchors,
         }))
+        const preview = store.getPreview(caseId)
+        const occupancy = preview === null ? null : buildCadCalloutOccupancy(preview, fallbackBox)
+        const layout = layoutCadCallouts(doors, fallbackBox, occupancy)
         const quoteHeader = `CAD quotation | ${priceBook.id} v${priceBook.version} | workflow v${CAD_QUOTE_WORKFLOW.version}`
         const quoteTotalRow = `Total CNY ${totals.total.toFixed(2)} | subtotal ${totals.subtotal.toFixed(2)} | tax ${totals.tax.toFixed(2)} | discount ${totals.discount.toFixed(2)} | installation ${totals.installation.toFixed(2)}`
-        const annotated = annotateDxfText(dxfText, { viewBox: fallbackBox, targets, summary: [quoteHeader, quoteTotalRow] })
+        const annotated = annotateDxfText(dxfText, {
+          viewBox: fallbackBox, layout, summary: [quoteHeader, quoteTotalRow],
+          unplaced: doors.filter(door => door.anchors.length === 0).length,
+        })
         if (annotated === null) {
           issues.push({ code: 'dxf-unavailable', doorId: null, detail: 'the DXF has no complete ENTITIES section' })
         } else {

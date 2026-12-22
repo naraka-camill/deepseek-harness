@@ -162,6 +162,9 @@ function readDoorLabels(
   const occupied: DoorLabelCandidate[] = []
   for (const entity of entities) {
     if (entity.kind !== 'TEXT' && entity.kind !== 'MTEXT') continue
+    const layer = stringValue(entity, 8)?.trim() ?? ''
+    // Generated quotation callouts must not be re-read as door source labels.
+    if (layer === 'CAD-QUOTATION') continue
     const raw = entity.kind === 'TEXT'
       ? stringValue(entity, 1) ?? ''
       : entity.pairs.filter(pair => pair.code === 3 || pair.code === 1).map(pair => pair.value).join('')
@@ -175,7 +178,6 @@ function readDoorLabels(
       other.type === label.type && other.widthMm === label.widthMm && other.heightMm === label.heightMm
       && other.x !== null && other.y !== null && Math.hypot(other.x - x, other.y - y) <= Math.max(tolerance, other.tolerance))) continue
     occupied.push({ ...label, x, y, tolerance })
-    const layer = stringValue(entity, 8)?.trim() ?? ''
     instances.push({ ...label, layer, x, y })
     const key = `${label.type}\u0000${label.widthMm}\u0000${label.heightMm}`
     const existing = rows.get(key)

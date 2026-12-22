@@ -1,5 +1,5 @@
 /** CAD door quotation workbench: persistent cases, drawing review, door confirmation, and quote totals. */
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { DragEvent, PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import {
@@ -22,6 +22,8 @@ import type { CadParseErrorCode } from './types.ts'
 import { SAMPLE_DXF } from './demo.ts'
 import { CadGlyph } from './CadPanelIcon.tsx'
 import { CadWorkflowPanel } from './CadWorkflowPanel.tsx'
+import { CadCalloutOverlay } from './CadCalloutOverlay.tsx'
+import { buildCadCalloutOccupancy, layoutCadCallouts } from '../../callout-layout.ts'
 import type { CadLocaleKey } from '../locales.ts'
 import css from './CadWorkbenchPage.module.css'
 
@@ -33,7 +35,7 @@ type Phase = 'boot' | 'idle' | 'loading' | 'creating' | 'uploading' | 'saving'
 
 const MIN_ZOOM = 0.1
 const MAX_ZOOM = 8
-const RASTERIZE_DELAY_MS = 400
+const RASTERIZE_DELAY_MS = 1000
 
 const PARSE_ERROR_KEY: Readonly<Record<CadParseErrorCode, CadLocaleKey>> = {
   'empty-file': 'error.emptyFile',
@@ -483,6 +485,14 @@ export function CadWorkbenchPage({ t }: CadWorkbenchPageProps): ReactNode {
   const previewUrl = useSvgUrl(previewSvg)
   const viewBox = detail?.case.drawing?.viewBox ?? null
   const previewAspect = viewBox === null ? null : viewBox[2] / viewBox[3]
+  const calloutOccupancy = useMemo(
+    () => previewSvg !== null && viewBox !== null ? buildCadCalloutOccupancy(previewSvg, viewBox) : null,
+    [previewSvg, viewBox],
+  )
+  const calloutLayout = useMemo(
+    () => viewBox === null ? null : layoutCadCallouts(detail?.case.doors ?? [], viewBox, calloutOccupancy),
+    [detail?.case.doors, viewBox, calloutOccupancy],
+  )
   useEffect(() => {
     const element = viewerRef.current
     if (element === null) return
@@ -734,6 +744,10 @@ export function CadWorkbenchPage({ t }: CadWorkbenchPageProps): ReactNode {
                                         ? { width: '100%', height: '100%' }
                                         : { width: rasterWidth, height: rasterHeight, transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${rasterScale})` }}>
                                       <img className={css.viewerImage} src={previewUrl} alt={t('preview.alt', { name: drawing.fileName })} draggable={false} />
+                                      {calloutLayout !== null && rasterWidth !== null && calloutLayout.columns.length > 0 && (
+                                        <CadCalloutOverlay layout={calloutLayout} rasterWidth={rasterWidth}
+                                          selectedDoorId={selectedDoorId} onSelect={setSelectedDoorId} />
+                                      )}
                                       {markerClusters.map(cluster => (
                                         <button key={`${cluster.doorId}:${cluster.x.toFixed(4)}:${cluster.y.toFixed(4)}`} type="button"
                                           className={clsx(css.doorMarker, cluster.doorId === selectedDoorId && css.doorMarkerSelected)}

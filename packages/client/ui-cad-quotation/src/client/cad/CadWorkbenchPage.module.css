@@ -336,6 +336,14 @@
 .viewerPanning { cursor: grabbing; user-select: none; }
 .viewerFit { position: absolute; inset: 0; overflow: hidden; }
 .viewerStage { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; }
+.calloutLeaders { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.calloutLeader { fill: none; stroke: var(--dsw-alias-state-warn-primary); stroke-width: 1; opacity: 0.72; vector-effect: non-scaling-stroke; }
+.calloutLeaderSelected { stroke: var(--dsw-alias-brand-primary); stroke-width: 1.5; opacity: 1; }
+.calloutColumn { position: absolute; z-index: 1; box-sizing: border-box; border: 1px solid var(--dsw-alias-state-warn-primary); border-radius: var(--dsw-radius-sm); background: color-mix(in srgb, var(--dsw-alias-bg-layer-1) 92%, transparent); pointer-events: none; }
+.calloutColumnSelected { border-color: var(--dsw-alias-brand-primary); }
+.calloutLabel { position: absolute; z-index: 2; display: flex; align-items: center; box-sizing: border-box; overflow: hidden; padding-top: 0; padding-right: 0; padding-bottom: 0; border: 0; background: transparent; color: var(--dsw-alias-label-primary); font: inherit; font-weight: 500; line-height: 1; text-align: left; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.calloutLabelSelected { background: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary-foreground); }
+@media (hover: hover) { .calloutLabel:hover { color: var(--dsw-alias-brand-primary); } .calloutLabelSelected:hover { color: var(--dsw-alias-label-primary-foreground); } }
 .viewerImage {
   display: block;
   width: 100%;
