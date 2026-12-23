@@ -5,7 +5,8 @@ import type {
 } from '../domain.ts'
 import {
   TRAVEL_AUDIT_API_PREFIX, type TravelAttendanceSummaryView, type TravelBatchState, type TravelConnectorStatusView,
-  type TravelDingTalkApprovalView, type TravelDingTalkImportView, type TravelWorkspaceStatusView,
+  type TravelDingTalkApprovalView, type TravelDingTalkConnectorInput, type TravelDingTalkImportView,
+  type TravelWorkspaceStatusView,
 } from '../shared.ts'
 
 /** API failure with the Host's stable machine code. */
@@ -270,17 +271,38 @@ export async function setTravelWorkspaceDirectory(directory: string): Promise<Tr
   return payload.workspace as TravelWorkspaceStatusView
 }
 
-/** Read configured connector labels without credentials.
- * @returns DingTalk companies and the XiaoBu attendance connector when configured.
- */
-export async function getTravelConnectorStatus(): Promise<TravelConnectorStatusView> {
-  const payload = await request('/connectors', { credentials: 'include' })
+function connectorStatus(payload: unknown): TravelConnectorStatusView {
   if (typeof payload !== 'object' || payload === null || !('dingtalk' in payload) || !Array.isArray(payload.dingtalk)) {
     throw new TravelAuditApiError('invalid-response')
   }
   const xiaobu = 'xiaobu' in payload && typeof payload.xiaobu === 'object' && payload.xiaobu !== null
     ? payload.xiaobu as { label: string } : null
   return { dingtalk: payload.dingtalk as TravelConnectorStatusView['dingtalk'], xiaobu }
+}
+
+/** Read configured connector labels and editable non-secret fields without credentials.
+ * @returns DingTalk companies and the XiaoBu attendance connector when configured.
+ */
+export async function getTravelConnectorStatus(): Promise<TravelConnectorStatusView> {
+  return connectorStatus(await request('/connectors', { credentials: 'include' }))
+}
+
+/** Add or update one DingTalk company without echoing its stored client secret.
+ * @param input - connector fields; keep clientSecret empty to retain an already saved secret while editing.
+ * @returns refreshed connector settings.
+ */
+export async function saveTravelDingTalkConnector(input: TravelDingTalkConnectorInput): Promise<TravelConnectorStatusView> {
+  return connectorStatus(await request('/connectors/dingtalk', jsonInit('PUT', input)))
+}
+
+/** Remove a configured DingTalk company while retaining its previously imported cases.
+ * @param connectorId - configured connector id.
+ * @returns refreshed connector settings.
+ */
+export async function removeTravelDingTalkConnector(connectorId: string): Promise<TravelConnectorStatusView> {
+  return connectorStatus(await request(`/connectors/dingtalk/${encodeURIComponent(connectorId)}`, {
+    method: 'DELETE', credentials: 'include',
+  }))
 }
 
 /** List recent DingTalk approvals offered by the configured connectors.

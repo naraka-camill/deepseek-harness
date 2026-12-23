@@ -11,6 +11,7 @@ import {
   TravelAuditApiError, getTravelConnectorStatus, importTravelDingTalkApproval, listTravelDingTalkApprovals,
   syncTravelAttendance,
 } from '../travel-api.ts'
+import { DingTalkConnectorSettings } from './DingTalkConnectorSettings.tsx'
 import css from './TravelWorkbenchPage.module.css'
 
 const LOOKBACK_DAYS = 30
@@ -68,6 +69,7 @@ export function ConnectorsPanel({ detail, busy, t, onImported, onCaseUpdated }: 
   const [importError, setImportError] = useState<string | null>(null)
   const [attendanceBusy, setAttendanceBusy] = useState(false)
   const [attendanceError, setAttendanceError] = useState<string | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   useEffect(() => {
     active.current = true
@@ -153,6 +155,10 @@ export function ConnectorsPanel({ detail, busy, t, onImported, onCaseUpdated }: 
           </div>
           <div className={css.connectorTools}>
             <span className={css.metaChip}>{t('connectors.lookback', { days: LOOKBACK_DAYS })}</span>
+            <button type="button" className={css.actionButton} aria-expanded={settingsOpen}
+              onClick={() => { setSettingsOpen(open => !open) }}>
+              {t('connectors.settingsConfigure')}
+            </button>
             <button type="button" className={css.actionButton} disabled={statusLoading || approvalsLoading}
               onClick={() => { void refreshApprovals() }}>
               {approvalsLoading ? t('common.loading') : t('connectors.refresh')}
@@ -160,9 +166,13 @@ export function ConnectorsPanel({ detail, busy, t, onImported, onCaseUpdated }: 
           </div>
         </div>
 
+        {settingsOpen && (
+          <DingTalkConnectorSettings connectors={status?.dingtalk ?? []} t={t} onChanged={setStatus} />
+        )}
+
         {statusLoading && <p className={css.statusText} role="status">{t('common.loading')}</p>}
         {statusError !== null && failedNotice(t, t('connectors.statusFailed'), statusError)}
-        {status !== null && status.dingtalk.length === 0 && <p className={css.note}>{t('connectors.noDingtalk')}</p>}
+        {status !== null && status.dingtalk.length === 0 && !settingsOpen && <p className={css.note}>{t('connectors.noDingtalk')}</p>}
         {approvalsError !== null && failedNotice(t, t('connectors.loadFailed'), approvalsError)}
         {importError !== null && failedNotice(t, t('connectors.importFailed'), importError)}
         {status !== null && status.dingtalk.length > 0 && !approvalsLoading && approvalsError === null && approvals.length === 0 && (

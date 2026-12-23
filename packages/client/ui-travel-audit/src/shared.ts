@@ -37,10 +37,30 @@ export interface TravelDingTalkApprovalView {
   readonly importedCaseId: string | null
 }
 
-/** Non-secret connector availability shown by the workbench. */
+/** Non-secret editable settings of one configured DingTalk connector. */
+export interface TravelDingTalkConnectorSettingsView {
+  readonly id: string
+  readonly label: string
+  readonly clientId: string
+  readonly processCode: string
+  readonly corpId: string
+  readonly hasClientSecret: boolean
+}
+
+/** Non-secret connector availability and editable settings shown by the workbench. */
 export interface TravelConnectorStatusView {
-  readonly dingtalk: readonly { id: string; label: string }[]
+  readonly dingtalk: readonly TravelDingTalkConnectorSettingsView[]
   readonly xiaobu: { readonly label: string } | null
+}
+
+/** Input for adding or updating one DingTalk connector; an empty secret keeps the saved one. */
+export interface TravelDingTalkConnectorInput {
+  readonly id: string | null
+  readonly label: string
+  readonly clientId: string
+  readonly clientSecret: string
+  readonly processCode: string
+  readonly corpId: string
 }
 
 /** Optional import behavior for an already linked approval. */

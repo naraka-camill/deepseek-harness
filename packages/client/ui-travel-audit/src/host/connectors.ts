@@ -9,7 +9,7 @@ import type { TravelCaseDetail, TravelManualFacts } from '../domain.ts'
 import {
   TRAVEL_AUDIT_FILE_EXTENSIONS, TRAVEL_AUDIT_MAX_FILE_BYTES,
   type TravelAttendanceSummaryView, type TravelConnectorStatusView, type TravelDingTalkApprovalView,
-  type TravelDingTalkImportOptions, type TravelDingTalkImportView,
+  type TravelDingTalkConnectorInput, type TravelDingTalkImportOptions, type TravelDingTalkImportView,
 } from '../shared.ts'
 import { TravelAuditNotFound, type TravelAuditStore } from './store.ts'
 
@@ -360,6 +360,20 @@ export class TravelConnectorService {
     }
   }
 
+  private writeConfig(config: TravelConnectorConfig): void {
+    mkdirSync(this.root, { recursive: true })
+    const temporary = `${this.configPath()}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`
+    try {
+      writeFileSync(temporary, JSON.stringify(config, null, 2) + '\n', { mode: 0o600 })
+      renameSync(temporary, this.configPath())
+      this.configCache = config
+      this.approvalCache = null
+    } catch (error) {
+      if (existsSync(temporary)) rmSync(temporary, { force: true })
+      throw error
+    }
+  }
+
   private configForDingTalk(connectorId: string): TravelDingTalkConnectorConfig {
     const config = this.config()
     if (config === null || config.dingtalk.length === 0) throw new TravelConnectorError('connectors-not-configured', 'dingtalk')
@@ -374,13 +388,62 @@ export class TravelConnectorService {
     return connector
   }
 
-  /** Non-secret connector labels available to the workbench. @returns configured connector labels. */
+  /** Non-secret connector settings available to the workbench. @returns configured connector labels and editable non-secret fields. */
   status(): TravelConnectorStatusView {
     const config = this.config()
     return {
-      dingtalk: config === null ? [] : config.dingtalk.map(item => ({ id: item.id, label: item.label })),
+      dingtalk: config === null ? [] : config.dingtalk.map(item => ({
+        id: item.id, label: item.label, clientId: item.clientId, processCode: item.processCode,
+        corpId: item.corpId, hasClientSecret: item.clientSecret !== '',
+      })),
       xiaobu: config?.xiaobu === null || config?.xiaobu === undefined ? null : { label: config.xiaobu.label },
     }
+  }
+
+  /**
+   * Add or update one DingTalk connector in the local connector file.
+   * @param input - connector fields; leave clientSecret empty while editing to retain the stored value.
+   * @returns refreshed non-secret connector settings.
+   */
+  saveDingTalkConnector(input: TravelDingTalkConnectorInput): TravelConnectorStatusView {
+    const config = this.config() ?? { version: 1, dingtalk: [], xiaobu: null }
+    const requestedId = input.id?.trim() ?? ''
+    let id = requestedId
+    if (id === '') {
+      do { id = `dingtalk-${randomBytes(4).toString('hex')}` } while (config.dingtalk.some(item => item.id === id))
+    }
+    const existingIndex = config.dingtalk.findIndex(item => item.id === id)
+    if (requestedId !== '' && existingIndex < 0) throw new TravelConnectorError('connector-not-found', 'dingtalk')
+    const existing = existingIndex < 0 ? undefined : config.dingtalk[existingIndex]
+    const label = input.label.trim()
+    const clientId = input.clientId.trim()
+    const clientSecret = input.clientSecret.trim() === '' ? (existing?.clientSecret ?? '') : input.clientSecret.trim()
+    const processCode = input.processCode.trim()
+    if (label === '' || clientId === '' || clientSecret === '' || processCode === '') {
+      throw new TravelConnectorError('connector-config-invalid', 'label, clientId, clientSecret and processCode are required')
+    }
+    const connector: TravelDingTalkConnectorConfig = {
+      id, label, clientId, clientSecret, processCode, corpId: input.corpId.trim(),
+    }
+    const dingtalk = existingIndex < 0
+      ? [...config.dingtalk, connector]
+      : config.dingtalk.map((item, index) => index === existingIndex ? connector : item)
+    this.writeConfig({ version: 1, dingtalk, xiaobu: config.xiaobu })
+    return this.status()
+  }
+
+  /**
+   * Remove one configured DingTalk connector. Imported cases are retained.
+   * @param connectorId - connector id from the status response.
+   * @returns refreshed non-secret connector settings.
+   */
+  removeDingTalkConnector(connectorId: string): TravelConnectorStatusView {
+    const config = this.config()
+    if (config === null || !config.dingtalk.some(item => item.id === connectorId)) {
+      throw new TravelConnectorError('connector-not-found', 'dingtalk')
+    }
+    this.writeConfig({ version: 1, dingtalk: config.dingtalk.filter(item => item.id !== connectorId), xiaobu: config.xiaobu })
+    return this.status()
   }
 
   private async readRemoteJson(response: Response, action: string): Promise<Record<string, unknown>> {

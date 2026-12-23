@@ -3,13 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import clsx from 'clsx'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { amountText, type TravelCaseSummary, type TravelConclusion, type TravelFileRecord, type TravelFinding } from '../../domain.ts'
-import type { TravelBatchItemView, TravelBatchStage, TravelBatchState } from '../../shared.ts'
+import type { TravelBatchItemView, TravelBatchStage, TravelBatchState, TravelConnectorStatusView } from '../../shared.ts'
 import { evidenceFile, workspacePathLabel } from '../../evidence.ts'
 import type { TravelLocaleKey } from '../locales.ts'
 import {
   TravelAuditApiError, getTravelBatchState, getTravelConnectorStatus, openTravelWorkspaceFile, openTravelWorkspaceSummary,
   startTravelBatch, travelWorkspaceFileUrl, travelWorkspaceSummaryUrl,
 } from '../travel-api.ts'
+import { DingTalkConnectorSettings } from './DingTalkConnectorSettings.tsx'
 import css from './TravelWorkbenchPage.module.css'
 
 const LOOKBACK_DAYS = 30
@@ -225,7 +226,9 @@ function QueueItem({ item, t, onOpenCase }: {
 export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelProps): ReactNode {
   const [batch, setBatch] = useState<TravelBatchState | null>(null)
   const [loaded, setLoaded] = useState(false)
-  const [companies, setCompanies] = useState<readonly { id: string; label: string }[]>([])
+  const [connectorStatus, setConnectorStatus] = useState<TravelConnectorStatusView | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const companies = connectorStatus?.dingtalk ?? []
   const [scope, setScope] = useState<string | null>(null)
   const [filter, setFilter] = useState<QueueFilter>('all')
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -238,7 +241,7 @@ export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelP
   useEffect(() => {
     let cancelled = false
     void getTravelConnectorStatus()
-      .then((status) => { if (!cancelled) setCompanies(status.dingtalk) })
+      .then((status) => { if (!cancelled) setConnectorStatus(status) })
       .catch((_connectorLookupFailed: unknown) => { /* The selector remains usable with only the all-companies option. */ })
     return () => { cancelled = true }
   }, [])
@@ -346,6 +349,10 @@ export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelP
                 {companies.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
               </select>
             </label>
+            <button type="button" className={css.actionButton} aria-expanded={settingsOpen}
+              onClick={() => { setSettingsOpen(open => !open) }}>
+              {t('connectors.settingsConfigure')}
+            </button>
             <button type="button" className={css.actionButtonPrimary} disabled={running || starting}
               onClick={() => { void runBatch(scope) }}>
               {running || starting ? t('queue.syncing') : t('queue.syncNow')}
@@ -413,6 +420,10 @@ export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelP
           ))}
         </div>
       </section>
+
+      {settingsOpen && (
+        <DingTalkConnectorSettings connectors={companies} t={t} onChanged={setConnectorStatus} />
+      )}
 
       {!loaded && <p className={css.statusText} role="status">{t('common.loading')}</p>}
       {loaded && items.length === 0 && !scopeMismatch && (

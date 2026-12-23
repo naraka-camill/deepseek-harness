@@ -2,7 +2,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { isAbsolute } from 'node:path'
 import type { TravelClaimAmounts, TravelInvoiceCategory, TravelManualFacts } from '../domain.ts'
-import { TRAVEL_AUDIT_API_PREFIX, TRAVEL_AUDIT_MAX_FILE_BYTES } from '../shared.ts'
+import { TRAVEL_AUDIT_API_PREFIX, TRAVEL_AUDIT_MAX_FILE_BYTES, type TravelDingTalkConnectorInput } from '../shared.ts'
 import type { TravelBatchService } from './batch.ts'
 import { TravelConnectorError, type TravelConnectorService } from './connectors.ts'
 import { TravelExtractError } from './extract.ts'
@@ -48,6 +48,26 @@ function textField(value: unknown, name: string, limit: number): string {
   const text = value.trim()
   if (text.length > limit) throw new TravelAuditApiError(400, `invalid-${name}`)
   return text
+}
+
+function parseDingTalkConnectorInput(value: unknown): TravelDingTalkConnectorInput {
+  if (!isRecord(value)) throw new TravelAuditApiError(400, 'invalid-connector-config')
+  const allowed = new Set(['id', 'label', 'clientId', 'clientSecret', 'processCode', 'corpId'])
+  if (Object.keys(value).some(key => !allowed.has(key))) throw new TravelAuditApiError(400, 'invalid-connector-config')
+  let id: string | null = null
+  if (value.id !== undefined && value.id !== null) {
+    id = textField(value.id, 'connector-id', 100)
+    if (id === '') throw new TravelAuditApiError(400, 'invalid-connector-config')
+  }
+  const label = textField(value.label, 'connector-label', 80)
+  const clientId = textField(value.clientId, 'connector-client-id', 200)
+  const clientSecret = value.clientSecret === undefined ? '' : textField(value.clientSecret, 'connector-client-secret', 500)
+  const processCode = textField(value.processCode, 'connector-process-code', 200)
+  const corpId = value.corpId === undefined ? '' : textField(value.corpId, 'connector-corp-id', 200)
+  if (label === '' || clientId === '' || processCode === '' || (id === null && clientSecret === '')) {
+    throw new TravelAuditApiError(400, 'invalid-connector-config')
+  }
+  return { id, label, clientId, clientSecret, processCode, corpId }
 }
 
 function numberOf(value: unknown, name: string, min: number, max: number, integer = false): number {
@@ -203,6 +223,19 @@ export async function handleTravelAuditApi(
     if (segments[0] === 'connectors' && segments.length === 1) {
       if (method !== 'GET') { methodNotAllowed(res, 'GET'); return }
       sendJson(res, 200, { ok: true, ...connectors.status() })
+      return
+    }
+
+    if (segments[0] === 'connectors' && segments[1] === 'dingtalk' && segments.length === 2) {
+      if (method !== 'PUT') { methodNotAllowed(res, 'PUT'); return }
+      const saved = connectors.saveDingTalkConnector(parseDingTalkConnectorInput(await readJson(req)))
+      sendJson(res, 200, { ok: true, ...saved })
+      return
+    }
+
+    if (segments[0] === 'connectors' && segments[1] === 'dingtalk' && segments.length === 3 && method === 'DELETE') {
+      const removed = connectors.removeDingTalkConnector(segments[2] ?? '')
+      sendJson(res, 200, { ok: true, ...removed })
       return
     }
 

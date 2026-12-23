@@ -638,6 +638,14 @@
   line-height: 1.6;
 }
 .connectorError code { color: var(--dsw-alias-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; overflow-wrap: anywhere; }
+
+.connectorSettings { display: flex; flex-direction: column; gap: 12px; min-width: 0; margin-bottom: 12px; padding: 12px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-lg); background: var(--dsw-alias-bg-layer-1); }
+.connectorSettingsHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.connectorConfigList { display: flex; flex-direction: column; gap: 6px; }
+.connectorConfigItem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 10px; border: 0.5px solid var(--dsw-alias-border-l4); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-bg-base); }
+.connectorConfigName { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; }
+.connectorConfigName .meta { overflow-wrap: anywhere; }
+.connectorForm { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 0.5px solid var(--dsw-alias-border-l4); }
 .approvalGroup { display: flex; flex-direction: column; gap: 8px; min-width: 0; margin-top: 4px; }
 .countBadge {
   display: inline-flex;

@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** DingTalk approval normalization/import and XiaoBu attendance sync through the connector service. */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
@@ -96,7 +96,13 @@ function makeService(): { root: string; store: TravelAuditStore; service: Travel
 
 it('lists DingTalk approvals with travel fields, an applink URL, and attachment count', async () => {
   const { service } = makeService()
-  expect(service.status()).toEqual({ dingtalk: [{ id: 'demo', label: 'Demo company' }], xiaobu: { label: 'XiaoBu' } })
+  expect(service.status()).toEqual({
+    dingtalk: [{
+      id: 'demo', label: 'Demo company', clientId: 'demo-client', processCode: 'PROC-DEMO', corpId: 'ding-demo-corp',
+      hasClientSecret: true,
+    }],
+    xiaobu: { label: 'XiaoBu' },
+  })
   const list = await service.listDingTalkApprovals(30)
   expect(list).toHaveLength(1)
   expect(list[0]).toMatchObject({
@@ -110,6 +116,29 @@ it('lists DingTalk approvals with travel fields, an applink URL, and attachment 
   expect(link.searchParams.get('instanceId')).toBe('inst-1')
   expect(link.searchParams.get('from')).toBe('demo-client')
 })
+
+it('adds, edits, and removes DingTalk credentials without exposing or erasing saved secrets', () => {
+  const { root, service } = makeService()
+  const added = service.saveDingTalkConnector({
+    id: null, label: 'New company', clientId: 'new-client', clientSecret: 'new-secret', processCode: 'PROC-NEW', corpId: '',
+  })
+  const created = added.dingtalk.find(item => item.label === 'New company')
+  expect(created).toMatchObject({ clientId: 'new-client', processCode: 'PROC-NEW', corpId: '', hasClientSecret: true })
+  expect(JSON.stringify(added)).not.toContain('new-secret')
+  const edited = service.saveDingTalkConnector({
+    id: created?.id ?? '', label: 'Renamed company', clientId: 'new-client-2', clientSecret: '', processCode: 'PROC-NEW-2', corpId: 'new-corp',
+  })
+  expect(edited.dingtalk.find(item => item.id === created?.id)).toMatchObject({
+    label: 'Renamed company', clientId: 'new-client-2', processCode: 'PROC-NEW-2', corpId: 'new-corp', hasClientSecret: true,
+  })
+  const saved = record(JSON.parse(readFileSync(join(root, 'connectors.json'), 'utf8')))
+  expect(record(Array.isArray(saved?.dingtalk) ? saved.dingtalk.find(item => record(item)?.id === created?.id) : null)?.clientSecret).toBe('new-secret')
+  expect(JSON.stringify(edited)).not.toContain('new-secret')
+  const removed = service.removeDingTalkConnector(created?.id ?? '')
+  expect(removed.dingtalk.map(item => item.id)).toEqual(['demo'])
+  expect(service.status().dingtalk.map(item => item.id)).toEqual(['demo'])
+})
+
 
 it('imports an approval once, fills approval facts, downloads attachments, and links later list reads', async () => {
   const { service } = makeService()
