@@ -32,6 +32,7 @@
     "presets/minimal.patch.yml",
     "presets/cordis.patch.yml",
     "presets/cad-quotation.patch.yml",
+    "presets/travel-audit.patch.yml",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
     "lib/**/*.js.map",
@@ -47,7 +48,8 @@
         "./presets/ptc.patch.yml",
         "./presets/minimal.patch.yml",
         "./presets/cordis.patch.yml",
-        "./presets/cad-quotation.patch.yml"
+        "./presets/cad-quotation.patch.yml",
+        "./presets/travel-audit.patch.yml"
       ]
     }
   },
@@ -57,6 +59,7 @@
     "@deepseek-ai/dsh-command-compact": "workspace:*",
     "@deepseek-ai/dsh-command-goal": "workspace:*",
     "@deepseek-ai/dsh-client-ui-cad-quotation": "workspace:*",
+    "@deepseek-ai/dsh-client-ui-travel-audit": "workspace:*",
     "@deepseek-ai/dsh-compaction-basic": "workspace:*",
     "@deepseek-ai/dsh-compaction-tool-result-pruner": "workspace:*",
     "@deepseek-ai/dsh-latest-reminder": "workspace:*",

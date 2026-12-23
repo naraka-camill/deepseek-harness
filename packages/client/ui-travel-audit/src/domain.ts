@@ -22,7 +22,7 @@ export type TravelFileKind = 'claim' | 'invoice' | 'toll-summary' | 'payment' | 
 export type TravelInvoiceCategory = 'accommodation' | 'toll' | 'transport' | 'parking' | 'other'
 
 /** Where a parsed invoice fact came from. */
-export type TravelInvoiceSource = 'pdf-text' | 'filename' | 'manual'
+export type TravelInvoiceSource = 'pdf-text' | 'filename' | 'manual' | 'image-ocr'
 
 /** Machine warnings produced by worksheet, workbook, and PDF extraction. */
 export type TravelExtractWarning =
@@ -46,6 +46,8 @@ export interface TravelFileRecord {
   readonly sha256: string
   readonly addedAt: string
   readonly kind: TravelFileKind
+  /** Text recognized from a screenshot image, kept to explain its classification without rerunning OCR. */
+  readonly ocrText?: string
   /** Recognized grand total for a toll-summary document; absent for ordinary files. */
   readonly summaryTotal?: number | null
   /** Non-fatal extraction issues retained for the file list. */
@@ -156,6 +158,8 @@ export interface TravelAuditCase {
   readonly manual: TravelManualFacts
   /** Latest XiaoBu attendance summary; displayed for reference only and not used by audit rules. */
   readonly attendance?: TravelAttendanceSummaryView | null
+  /** DingTalk approval creation time (ISO), used for the workspace folder date rather than the travel date. */
+  readonly approvalCreatedAt?: string | null
 }
 
 /** Compact case row returned by the list endpoint. */

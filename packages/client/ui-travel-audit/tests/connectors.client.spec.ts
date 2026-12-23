@@ -124,6 +124,7 @@ it('imports an approval once, fills approval facts, downloads attachments, and l
   })
   expect(first.detail.case.files).toHaveLength(1)
   expect(first.detail.case.name).toBe('Demo company · 唐兵提交的差旅费报销')
+  expect(first.detail.case.approvalCreatedAt).toBe('2026-12-13T13:13:00.000Z')
   const second = await service.importDingTalkApproval('demo', 'inst-1')
   expect(second.created).toBe(false)
   expect(second.detail.case.id).toBe(first.detail.case.id)

@@ -1,8 +1,8 @@
 // @vitest-environment node
 /** Workspace directory selection, classified attachment mirroring, original opening, and the Excel batch summary. */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import ExcelJS from 'exceljs'
 import { afterEach, expect, it } from 'vitest'
 import type { TravelBatchItemView, TravelBatchState } from '../src/shared.ts'
@@ -20,6 +20,7 @@ it('files classified originals under the chosen workspace and writes a styled Ex
   const store = new TravelAuditStore(root)
   await store.setStandard('standards.xlsx', await standardWorkbookBytes())
   const created = store.createCase({ name: '测试公司 · 张三提交的差旅费报销' })
+  store.setApprovalCreatedAt(created.case.id, '2026-12-21T08:00:00.000Z')
   const claimBytes = await claimWorkbookBytes()
   const added = await store.addFile(created.case.id, { name: 'claim.xlsx', bytes: claimBytes })
   const workspaceDir = join(root, 'selected-workspace')
@@ -33,11 +34,31 @@ it('files classified originals under the chosen workspace and writes a styled Ex
   const exported = workspace.exportCase(original)
   const claim = exported.detail.case.files.find(file => file.kind === 'claim')
   expect(claim?.workspacePath).toBeDefined()
-  expect(claim?.workspacePath).toContain(join('差旅报销审核', '附件', '2026-11', '测试公司'))
+  expect(claim?.workspacePath).toContain(join('差旅报销审核', '附件', '2026-12', '测试公司', `2026-12-21_张三_${created.case.id.slice(0, 8)}`))
+  expect(claim?.workspacePath).not.toContain('2026-11')
   expect(claim?.workspacePath).toContain(join('01-报销单', 'claim.xlsx'))
   expect(existsSync(claim?.workspacePath ?? '')).toBe(true)
   expect(exported.fileCount).toBe(1)
   expect(workspace.readWorkspaceFile(exported.detail.case.id, claim?.id ?? '')?.bytes.equals(claimBytes)).toBe(true)
+
+  const staleCategoryCopy = join(dirname(dirname(claim?.workspacePath ?? '')), '12-待识别票据', 'claim.xlsx')
+  mkdirSync(dirname(staleCategoryCopy), { recursive: true })
+  writeFileSync(staleCategoryCopy, claimBytes)
+  // The stored workspacePath is already at 04; cleanup must still find the unreferenced 12 copy.
+  workspace.exportCase(exported.detail)
+  expect(existsSync(staleCategoryCopy)).toBe(false)
+
+  const oldFolder = join(workspaceDir, '差旅报销审核', '附件', '2026-11', '测试公司', `2026-11-01_张三_${created.case.id.slice(0, 8)}`)
+  const oldClaim = join(oldFolder, '01-报销单', 'claim.xlsx')
+  mkdirSync(join(oldFolder, '01-报销单'), { recursive: true })
+  writeFileSync(oldClaim, claimBytes)
+  store.setWorkspacePaths(created.case.id, { [claim?.id ?? '']: oldClaim })
+  const previous = store.getCase(created.case.id)
+  if (previous === undefined) throw new Error('case missing before migration')
+  workspace.exportCase(previous)
+  expect(existsSync(oldFolder)).toBe(false)
+  expect(existsSync(join(workspaceDir, '差旅报销审核', '附件', '2026-11'))).toBe(false)
+  expect(existsSync(claim?.workspacePath ?? '')).toBe(true)
   expect(workspace.getStatus().summaryPath).toBeNull()
 
   const standard = store.getStandard()

@@ -50,6 +50,17 @@ function timeText(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
+/** Restrict one cached batch to the selected DingTalk company without starting any connector work.
+ * @param items - all items from the last batch.
+ * @param connectorId - selected connector id, or null for all companies.
+ * @returns items visible for that scope.
+ */
+export function filterBatchItemsByScope(
+  items: readonly TravelBatchItemView[], connectorId: string | null,
+): readonly TravelBatchItemView[] {
+  return connectorId === null ? items : items.filter(item => item.connectorId === connectorId)
+}
+
 function matchesFilter(item: TravelBatchItemView, filter: QueueFilter): boolean {
   if (filter === 'all') return true
   if (filter === 'error') return item.stage === 'failed'
@@ -296,20 +307,20 @@ export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelP
     onRefreshCases()
   }, [batch, onRefreshCases])
 
-  const counts = useMemo(() => {
-    const items = batch?.items ?? []
-    return {
-      all: items.length,
-      passed: items.filter(item => matchesFilter(item, 'passed')).length,
-      review: items.filter(item => matchesFilter(item, 'review')).length,
-      failed: items.filter(item => matchesFilter(item, 'failed')).length,
-      error: items.filter(item => matchesFilter(item, 'error')).length,
-    }
-  }, [batch])
-  const items = batch?.items ?? []
+  const batchItems = useMemo(() => batch?.items ?? [], [batch])
+  // The selector always restricts the visible queue, including a cached previous batch; it never starts work by itself.
+  const items = useMemo(() => filterBatchItemsByScope(batchItems, scope), [batchItems, scope])
+  const counts = useMemo(() => ({
+    all: items.length,
+    passed: items.filter(item => matchesFilter(item, 'passed')).length,
+    review: items.filter(item => matchesFilter(item, 'review')).length,
+    failed: items.filter(item => matchesFilter(item, 'failed')).length,
+    error: items.filter(item => matchesFilter(item, 'error')).length,
+  }), [items])
   const filtered = useMemo(() => items.filter(item => matchesFilter(item, filter)), [items, filter])
-  const queueCaseIds = useMemo(() => new Set(items.map(item => item.caseId).filter((id): id is string => id !== null)), [items])
+  const queueCaseIds = useMemo(() => new Set(batchItems.map(item => item.caseId).filter((id): id is string => id !== null)), [batchItems])
   const otherCases = useMemo(() => cases.filter(item => !queueCaseIds.has(item.id)), [cases, queueCaseIds])
+  const scopeMismatch = batch !== null && batch.connectorId !== scope
   const percent = batch === null ? 0 : batch.phase === 'preparing' ? 6
     : batch.total === 0 ? 100 : Math.round(batch.completed / batch.total * 100)
   const finishedAt = batch?.finishedAt ?? null
@@ -350,6 +361,9 @@ export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelP
             <span className={css.metaChip}>{t('queue.passRate', { rate: passRate })}</span>
           )}
         </div>
+        {scopeMismatch && (
+          <p className={css.meta} role="status">{t('queue.scopeHint')}</p>
+        )}
         {running && (
           <div className={css.queueProgress} role="status">
             <span>{batch.phase === 'preparing' ? t('queue.preparing')
@@ -370,7 +384,7 @@ export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelP
             {t('queue.batchFailed')} <code>{t('connectors.errorCode', { code: batch.error ?? 'unknown' })}</code>
           </p>
         )}
-        {batch !== null && batch.phase === 'done' && batch.summaryPath !== null && (
+        {!scopeMismatch && batch !== null && batch.phase === 'done' && batch.summaryPath !== null && (
           <p className={css.queueSummary} role="status">
             <a className={css.textLink} href={travelWorkspaceSummaryUrl()} target="_blank" rel="noreferrer"
               onClick={(event) => {
@@ -401,7 +415,7 @@ export function QueuePanel({ t, cases, onOpenCase, onRefreshCases }: QueuePanelP
       </section>
 
       {!loaded && <p className={css.statusText} role="status">{t('common.loading')}</p>}
-      {loaded && items.length === 0 && (
+      {loaded && items.length === 0 && !scopeMismatch && (
         <section className={css.queueEmpty}>
           <p className={css.note}>{running ? t('queue.preparing') : batch === null ? t('queue.notRun') : t('queue.empty')}</p>
         </section>

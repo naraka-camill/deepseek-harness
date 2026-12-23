@@ -1,7 +1,7 @@
 /** Read-only DingTalk approval and XiaoBu attendance connectors with a local credential file. */
 import { createHash, randomBytes } from 'node:crypto'
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { promisify } from 'node:util'
@@ -33,6 +33,7 @@ const DETAIL_CONCURRENCY = 4
 const MAX_FILE_NAME = 260
 const SUPPORTED_EXTENSIONS = new Set<string>(TRAVEL_AUDIT_FILE_EXTENSIONS)
 const ARCHIVE_EXTENSIONS = new Set(['.rar', '.zip', '.7z'])
+const MAX_ARCHIVE_DEPTH = 3
 
 /** Error codes for connector discovery, remote API failures, and import problems. */
 export type TravelConnectorErrorCode =
@@ -525,11 +526,17 @@ export class TravelConnectorService {
   }
 
   private async extractAttachmentArchive(
-    caseId: string, bytes: Uint8Array, fileName: string,
-  ): Promise<{ imported: number; skipped: number }> {
-    const directory = mkdtempSync(join(tmpdir(), 'travel-audit-connector-'))
+    caseId: string, bytes: Uint8Array, fileName: string, depth = 0,
+  ): Promise<{ imported: number; skipped: number; extractedArchives: number; warnings: string[] }> {
+    if (depth > MAX_ARCHIVE_DEPTH) {
+      throw new TravelConnectorError('connector-archive-unreadable', `archive nesting is too deep: ${fileName}`)
+    }
+    const staging = mkdtempSync(join(tmpdir(), 'travel-audit-connector-'))
+    const directory = join(staging, 'contents')
+    mkdirSync(directory, { recursive: true })
     try {
-      const archivePath = join(directory, fileName)
+      // Keep the downloaded archive outside the extraction directory so the recursive scan never sees itself.
+      const archivePath = join(staging, `input${extname(fileName).toLowerCase()}`)
       writeFileSync(archivePath, bytes)
       const tar = process.platform === 'win32' ? 'tar.exe' : 'tar'
       const args = ['-xf', archivePath, '-C', directory]
@@ -546,13 +553,39 @@ export class TravelConnectorService {
       }
       // macOS ZIP metadata duplicates every document and must not become audit evidence.
       rmSync(join(directory, '__MACOSX'), { recursive: true, force: true })
+      const nested: string[] = []
+      const walk = (current: string): void => {
+        for (const entry of readdirSync(current, { withFileTypes: true })) {
+          if (entry.name.startsWith('.')) continue
+          const fullPath = join(current, entry.name)
+          if (entry.isDirectory()) { walk(fullPath); continue }
+          if (entry.isFile() && ARCHIVE_EXTENSIONS.has(extname(entry.name).toLowerCase())) nested.push(fullPath)
+        }
+      }
+      walk(directory)
+      let imported = 0; let skipped = 0; let extractedArchives = 1
+      const warnings: string[] = []
+      for (const nestedPath of nested) {
+        const nestedName = basename(nestedPath)
+        try {
+          if (statSync(nestedPath).size > TRAVEL_AUDIT_MAX_FILE_BYTES) throw new Error('nested archive exceeds the attachment size limit')
+          const result = await this.extractAttachmentArchive(caseId, new Uint8Array(readFileSync(nestedPath)), nestedName, depth + 1)
+          imported += result.imported
+          skipped += result.skipped
+          extractedArchives += result.extractedArchives
+          warnings.push(...result.warnings)
+        } catch (error) {
+          skipped += 1
+          warnings.push(`${nestedName}: ${error instanceof Error ? error.message : 'archive extraction failed'}`.slice(0, 300))
+        }
+      }
       const result = await this.store.importDirectory(caseId, directory)
-      return { imported: result.imported, skipped: result.skipped }
+      return { imported: result.imported + imported, skipped: result.skipped + skipped, extractedArchives, warnings }
     } catch (error) {
       const reason = error instanceof Error ? error.message.slice(0, 200) : ''
       throw new TravelConnectorError('connector-archive-unreadable', `archive extraction failed: ${fileName}${reason === '' ? '' : `: ${reason}`}`, { cause: error })
     } finally {
-      rmSync(directory, { recursive: true, force: true })
+      rmSync(staging, { recursive: true, force: true })
     }
   }
 
@@ -598,6 +631,8 @@ export class TravelConnectorService {
       if (nights !== null) manual.nights = nights
       if (Object.keys(manual).length > 0) this.store.patchCase(caseId, { manual })
     } else caseId = linkedDetail.case.id
+    const initiatedAt = isoTime(detail.createTime)
+    if (initiatedAt !== '') this.store.setApprovalCreatedAt(caseId, initiatedAt)
 
     let importedFiles = 0
     let skippedFiles = 0
@@ -616,7 +651,8 @@ export class TravelConnectorService {
           const result = await this.extractAttachmentArchive(caseId, bytes, attachment.fileName)
           importedFiles += result.imported
           skippedFiles += result.skipped
-          extractedArchives += 1
+          extractedArchives += result.extractedArchives
+          warnings.push(...result.warnings.map(warning => `${attachment.fileName}: ${warning}`.slice(0, 300)))
         } else {
           const result = await this.store.addFile(caseId, { name: attachment.fileName, bytes })
           if (result.added) importedFiles += 1

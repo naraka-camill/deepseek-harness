@@ -43,6 +43,7 @@
     "presets/minimal.patch.yml",
     "presets/cordis.patch.yml",
     "presets/cad-quotation.patch.yml",
+    "presets/travel-audit.patch.yml",
     "lib/public-url-*.js",
     "lib/types/**/*.d.ts",
     "lib/types/**/*.d.ts.map",
@@ -60,7 +61,8 @@
         "./presets/ptc.patch.yml",
         "./presets/minimal.patch.yml",
         "./presets/cordis.patch.yml",
-        "./presets/cad-quotation.patch.yml"
+        "./presets/cad-quotation.patch.yml",
+        "./presets/travel-audit.patch.yml"
       ]
     }
   },

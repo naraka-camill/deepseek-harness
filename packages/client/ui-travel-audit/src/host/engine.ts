@@ -455,8 +455,9 @@ export function runTravelAudit(
   }
 
   const hasFail = findings.some(finding => finding.status === 'fail')
-  // Keep every manual caution visible, but let a case pass when the core audit inputs exist and no hard rule failed.
+  // Manual cautions stay visible, but an unreadable invoice prevents a clean pass; the reviewer must confirm that evidence.
   const hasCoreGap = facts.applicant.trim() === '' || facts.claimedTotal === null || !periodValid || standardRow === null
+    || invoices.summary.unreadableCount > 0
   const conclusion: TravelConclusion = hasFail ? 'failed' : hasCoreGap ? 'needs-review' : 'passed'
   const adjustment = round2(findings.reduce((sum, finding) => sum + (finding.status === 'fail' && finding.impact !== null ? Math.max(0, finding.impact) : 0), 0))
   const claimedTotal = facts.claimedTotal

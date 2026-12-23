@@ -1,7 +1,7 @@
 /** Selected audit workspace: classified attachment copies, openable original paths, and the batch Excel summary. */
 import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { createHash, randomUUID } from 'node:crypto'
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { promisify } from 'node:util'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import ExcelJS from 'exceljs'
@@ -54,10 +54,21 @@ function companyOf(detail: TravelCaseDetail): string {
   return safeSegment(separator > 0 ? name.slice(0, separator) : '未分公司', '未分公司')
 }
 
+function localIsoDate(value: string): string | null {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return null
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function folderDateOf(detail: TravelCaseDetail): string {
+  const approval = detail.case.approvalCreatedAt ? localIsoDate(detail.case.approvalCreatedAt) : null
+  if (approval !== null) return approval
+  return localIsoDate(detail.case.createdAt) ?? (detail.case.createdAt.slice(0, 10) || '未定')
+}
+
 function monthOf(detail: TravelCaseDetail): string {
-  const source = detail.facts.travelStart || detail.case.createdAt.slice(0, 10)
-  const match = /^\d{4}-\d{2}/.exec(source)
-  return match?.[0] ?? '未分类'
+  const date = folderDateOf(detail)
+  return /^\d{4}-\d{2}/.test(date) ? date.slice(0, 7) : '未分类'
 }
 
 const invoiceFolders: Record<TravelInvoiceCategory, string> = {
@@ -79,9 +90,24 @@ export function workspaceFileFolder(detail: TravelCaseDetail, file: TravelFileRe
 }
 
 function caseFolder(detail: TravelCaseDetail): string {
-  const start = detail.facts.travelStart || detail.case.createdAt.slice(0, 10) || '未定'
+  const date = folderDateOf(detail)
   const applicant = safeSegment(detail.facts.applicant || '未命名', '未命名')
-  return join(ATTACHMENT_SUBDIR, monthOf(detail), companyOf(detail), `${start}_${applicant}_${detail.case.id.slice(0, 8)}`)
+  return join(ATTACHMENT_SUBDIR, monthOf(detail), companyOf(detail), `${date}_${applicant}_${detail.case.id.slice(0, 8)}`)
+}
+
+function pruneEmptyParents(start: string, stop: string): void {
+  let current = start
+  while (current !== stop) {
+    const rel = relative(stop, current)
+    if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) break
+    try {
+      if (readdirSync(current).length > 0) break
+      rmdirSync(current)
+    } catch {
+      break
+    }
+    current = dirname(current)
+  }
 }
 
 function localized(key: string): string {
@@ -237,6 +263,17 @@ export class TravelWorkspaceService {
     const root = join(this.requireDirectory(), WORKSPACE_SUBDIR)
     const relativeFolder = caseFolder(detail)
     const folderPath = join(root, relativeFolder)
+    const attachmentRoot = join(root, ATTACHMENT_SUBDIR)
+    const oldFolders = new Set<string>()
+    const previousPaths = new Set<string>()
+    for (const file of detail.case.files) {
+      const previous = file.workspacePath
+      if (previous === undefined || previous === null) continue
+      previousPaths.add(previous)
+      const oldFolder = dirname(dirname(previous))
+      const rel = relative(attachmentRoot, oldFolder)
+      if (rel !== '' && !rel.startsWith('..') && !isAbsolute(rel) && oldFolder !== folderPath) oldFolders.add(oldFolder)
+    }
     const used = new Set<string>()
     const paths: Record<string, string> = {}
     for (const file of detail.case.files) {
@@ -266,6 +303,47 @@ export class TravelWorkspaceService {
       paths[file.id] = target
     }
     const next = this.store.setWorkspacePaths(detail.case.id, paths)
+    const suffix = `_${detail.case.id.slice(0, 8)}`
+    for (const oldFolder of oldFolders) {
+      const rel = relative(attachmentRoot, oldFolder)
+      if (rel === '' || rel.startsWith('..') || isAbsolute(rel) || !rel.endsWith(suffix)) continue
+      try {
+        rmSync(oldFolder, { recursive: true, force: true })
+        pruneEmptyParents(dirname(oldFolder), attachmentRoot)
+      } catch (_oldFolderCleanupFailed) {
+        // Fresh paths are already committed; stale copy cleanup is best-effort.
+      }
+    }
+    const currentPaths = new Set(Object.values(paths))
+    const knownHashes = new Set(detail.case.files.map(file => file.sha256))
+    for (const categoryEntry of readdirSync(folderPath, { withFileTypes: true })) {
+      if (!categoryEntry.isDirectory()) continue
+      const categoryDir = join(folderPath, categoryEntry.name)
+      for (const fileEntry of readdirSync(categoryDir, { withFileTypes: true })) {
+        if (!fileEntry.isFile()) continue
+        const stalePath = join(categoryDir, fileEntry.name)
+        if (currentPaths.has(stalePath)) continue
+        try {
+          const digest = createHash('sha256').update(readFileSync(stalePath)).digest('hex')
+          if (!knownHashes.has(digest)) continue
+          rmSync(stalePath, { force: true })
+          pruneEmptyParents(categoryDir, attachmentRoot)
+        } catch (_uncertainStaleCopy) {
+          // Leave anything that cannot be matched safely; fresh paths are already committed.
+        }
+      }
+    }
+    for (const previousPath of previousPaths) {
+      if (currentPaths.has(previousPath)) continue
+      const rel = relative(attachmentRoot, previousPath)
+      if (rel === '' || rel.startsWith('..') || isAbsolute(rel)) continue
+      try {
+        rmSync(previousPath, { force: true })
+        pruneEmptyParents(dirname(previousPath), attachmentRoot)
+      } catch (_staleFileCleanupFailed) {
+        // Fresh paths are already committed; stale category copies are best-effort cleanup.
+      }
+    }
     return { detail: next, folderPath, fileCount: Object.keys(paths).length, exportedAt: new Date().toISOString() }
   }
 

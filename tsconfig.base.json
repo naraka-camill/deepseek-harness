@@ -124,6 +124,8 @@
       "@deepseek-ai/dsh-client-ui-creation-recommendations/client": ["./packages/client/ui-creation-recommendations/src/client/index.ts"],
       "@deepseek-ai/dsh-client-ui-cad-quotation": ["./packages/client/ui-cad-quotation/src/index.ts"],
       "@deepseek-ai/dsh-client-ui-cad-quotation/client": ["./packages/client/ui-cad-quotation/src/client/index.ts"],
+      "@deepseek-ai/dsh-client-ui-travel-audit": ["./packages/client/ui-travel-audit/src/index.ts"],
+      "@deepseek-ai/dsh-client-ui-travel-audit/client": ["./packages/client/ui-travel-audit/src/client/index.ts"],
       "@deepseek-ai/dsh-plugin-recommendations": ["./packages/extensions/plugin-recommendations/src/index.ts"],
       "@deepseek-ai/dsh-plugin-recommendations/types": ["./packages/extensions/plugin-recommendations/src/types.ts"],
       "@deepseek-ai/dsh-client-ui-plugin-recommendations": ["./packages/client/ui-plugin-recommendations/src/index.ts"],

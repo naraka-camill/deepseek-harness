@@ -1,9 +1,14 @@
 /** Deterministic extraction for reimbursement workbooks, standards workbooks, and electronic invoice PDFs. */
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import ExcelJS, { type CellValue, type Worksheet } from 'exceljs'
 import type {
   TravelClaimAmounts, TravelClaimEvidence, TravelClaimParse, TravelExtractWarning,
   TravelFileKind, TravelInvoiceCategory, TravelInvoiceRecord, TravelStandardRow,
 } from '../domain.ts'
+import { TRAVEL_AUDIT_RULES } from '../domain.ts'
+import { recognizeImageText } from './ocr.ts'
+import { ocrPdfPageImages } from './pdf-ocr.ts'
 
 /** An input workbook or PDF could not be read by the bounded extractor. */
 export class TravelExtractError extends Error {
@@ -17,6 +22,10 @@ export class TravelExtractError extends Error {
 const MAX_SHEET_ROWS = 500
 const MAX_SHEET_COLUMNS = 60
 const MAX_PDF_PAGES = 200
+const pdfjsRoot = dirname(dirname(dirname(createRequire(import.meta.url).resolve('pdfjs-dist/legacy/build/pdf.mjs'))))
+const pdfjsAssetPath = (name: string): string => `${join(pdfjsRoot, name).replaceAll('\\', '/')}/`
+const pdfjsCMapUrl = pdfjsAssetPath('cmaps')
+const pdfjsStandardFontDataUrl = pdfjsAssetPath('standard_fonts')
 
 function arrayBufferCopy(bytes: Uint8Array): ArrayBuffer {
   const copy = new Uint8Array(bytes.byteLength)
@@ -588,7 +597,7 @@ function isDateLikeFromFileName(name: string): string | null {
 
 function filenameAmount(name: string): number | null {
   const stem = name.replace(/\.[^.]+$/u, '')
-  const matches = [...stem.matchAll(/[_\-\s(]((?:\d{1,7})(?:\.\d{1,2})?)\s*(元?)(?!\d)/gu)]
+  const matches = [...stem.matchAll(/[_\-\s+(]((?:\d{1,7})(?:\.\d{1,2})?)\s*(元?)(?!\d)/gu)]
   const candidates = matches
     .filter(match => (match[1] ?? '').includes('.') || match[2] === '元')
     .map(match => Number(match[1]))
@@ -602,7 +611,7 @@ function pathHas(name: string, relativePath: string, pattern: RegExp): boolean {
 
 function categoryFromSignals(fileName: string, relativePath: string, text: string): TravelInvoiceCategory {
   const source = `${relativePath} ${fileName} ${text.slice(0, 600)}`
-  if (/通行费|收费公路|车辆通行费|过路费|etc/iu.test(source) && !/住宿/u.test(fileName + relativePath)) return 'toll'
+  if (/通行费|通行发票|通行票据|收费公路|车辆通行费|过路费|etc/iu.test(source) && !/住宿/u.test(fileName + relativePath)) return 'toll'
   if (/停车费|停车/u.test(source)) return 'parking'
   if (/住宿|酒店|宾馆|旅馆|民宿|客房|房费/u.test(source)) return 'accommodation'
   if (/\*餐饮|餐饮服务|酒楼|饭店|餐费|香烟|酒水|日用品|办公|打印|加油/u.test(source)) return 'other'
@@ -627,10 +636,21 @@ export function guessFileKind(fileName: string, relativePath: string): TravelFil
 
 function looksLikeInvoiceText(text: string): boolean {
   return /发票号码|票据号码|价税合计|电子发票|发票代码/u.test(text)
+    || (/通行|收费站|高速/.test(text) && /票据|缴款|合计|小写|校验码/.test(text))
 }
 
 function looksLikeTollSummary(text: string): boolean {
   return /收费公路通行费电子票据汇总单|收费公路通行费.*汇总单/u.test(text.slice(0, 600))
+}
+
+function ocrClaimText(raw: string): string {
+  return raw.replace(/\s+(?=[\p{Script=Han}：:（）()])|(?<=[\p{Script=Han}：:（）()])\s+/gu, '')
+}
+
+function classifyOcrFallback(compact: string): TravelFileKind | null {
+  if (/支付成功|付款成功|付款金额|扣款成功|扣款|交易成功|交易记录|交易金额|交易时间|交易场所|交易卡号|消费|余额|账单|明细详情|微信支付|支付宝|银行卡|转账|收款方|商户全称|商户单号|交易单号|订单号|实付|已支付/u.test(compact)) return 'payment'
+  if (/审批|approval/iu.test(compact)) return 'approval'
+  return null
 }
 
 function allCurrencyAmounts(text: string): number[] {
@@ -651,7 +671,46 @@ function allCurrencyAmounts(text: string): number[] {
   return [...new Set(values)]
 }
 
+const CHINESE_AMOUNT_DIGITS: Readonly<Record<string, number>> = {
+  零: 0, 〇: 0, 壹: 1, 一: 1, 贰: 2, 貳: 2, 二: 2, 叁: 3, 參: 3, 三: 3, 肆: 4, 四: 4,
+  伍: 5, 五: 5, 陆: 6, 陸: 6, 六: 6, 柒: 7, 七: 7, 捌: 8, 八: 8, 玖: 9, 九: 9,
+}
+const CHINESE_AMOUNT_UNITS: Readonly<Record<string, number>> = {
+  拾: 10, 十: 10, 佰: 100, 百: 100, 仟: 1000, 千: 1000, 萬: 10000, 万: 10000, 億: 100000000, 亿: 100000000,
+}
+const CHINESE_AMOUNT_CHARS = [...new Set([
+  ...Object.keys(CHINESE_AMOUNT_DIGITS), ...Object.keys(CHINESE_AMOUNT_UNITS),
+])].join('')
+const CHINESE_AMOUNT_PATTERN = new RegExp(`([${CHINESE_AMOUNT_CHARS}]{2,})[^\\n]{0,2}整`, 'u')
+
+function chineseCurrencyAmount(text: string): number | null {
+  const match = CHINESE_AMOUNT_PATTERN.exec(text.replace(/\s+/gu, ''))
+  if (match === null) return null
+  const value = match[1] ?? ''
+  let total = 0; let section = 0; let number = 0; let seen = false
+  for (const character of value) {
+    const digit = CHINESE_AMOUNT_DIGITS[character]
+    if (digit !== undefined) { number = digit; seen = true; continue }
+    const unit = CHINESE_AMOUNT_UNITS[character]
+    if (unit === undefined) return null
+    seen = true
+    if (unit >= 10000) {
+      total += (section + number) * unit
+      section = 0
+      number = 0
+    } else {
+      section += (number === 0 && unit === 10 ? 1 : number) * unit
+      number = 0
+    }
+  }
+  if (!seen) return null
+  const amount = roundTwo(total + section + number)
+  return amount > 0 && amount < 10_000_000 ? amount : null
+}
+
 function totalFromText(text: string, fileName: string, warnings: TravelExtractWarning[]): number | null {
+  const written = chineseCurrencyAmount(text)
+  if (written !== null) return written
   const currency = allCurrencyAmounts(text)
   if (currency.length > 0) return Math.max(...currency)
   const normalized = text.replace(/\s+/g, ' ').replace(/\u0000/gu, ' ')
@@ -692,7 +751,7 @@ function invoiceNumberFrom(text: string, fileName: string): string | null {
   const paired = /(\d{10,12})[\s|｜]+(\d{8})(?!\d)/u.exec(normalized)
   if (paired?.[1] !== undefined && paired[2] !== undefined) return `${paired[1]}-${paired[2]}`
   const labeled = /发票号码[\s\S]{0,80}?(\d{8,20})(?!\d)/u.exec(normalized)
-  if (labeled?.[1] !== undefined) return labeled[1]
+  if (labeled?.[1] !== undefined && (labeled[1].length === 20 || labeled[1].length === 8)) return labeled[1]
   const plain = [...text.matchAll(/(?<!\d)(\d{20})(?!\d)/gu)][0]?.[1]
   return plain ?? null
 }
@@ -754,16 +813,129 @@ export function parseInvoicePage(
  * @param relativePath - original folder-relative path used for category hints.
  * @returns classified kind, extracted invoices, and warnings.
  */
+function pdfClaimCategory(token: string): keyof TravelClaimAmounts | null {
+  const label = token.replace(/[：:]+$/gu, '').replace(/[（(][^）)]*[）)]/gu, '')
+  if (label === '' || label.length > 20 || /发票|合计|总额|备注|说明|日期|标准|张数|人数/u.test(label)) return null
+  if (label === '其他费用' || label === '其他票据' || label === '其他') return 'other'
+  return classifyClaimField(label)
+}
+
+function pdfClaimNumber(token: string): number | null {
+  const raw = token.replace(/^[¥￥]/u, '').replace(/元$/u, '').replace(/[,，]/gu, '')
+  if (!/^\d+(?:\.\d+)?$/u.test(raw)) return null
+  const value = Number(raw)
+  return Number.isFinite(value) && value >= 0 && value <= 100_000_000 ? roundTwo(value) : null
+}
+
+function pdfClaimPurpose(line: string): string {
+  const match = /出差事由\s*[:：]\s*([^\n]+)/u.exec(line)
+  if (match === null) return ''
+  return (match[1] ?? '').split(/\s{2,}/u)[0]
+    ?.replace(/\s+(?:报销日期|部门|报销人)\s*[:：].*$/u, '').trim().slice(0, 200) ?? ''
+}
+
+/**
+ * Parse a reimbursement claim whose workbook was printed to PDF text.
+ * Totals and labelled summary rows are used only when all found categories reconcile to the printed total;
+ * otherwise the total is kept and the categories stay for manual entry instead of producing a false hard failure.
+ * @param pageTexts - extracted text for each PDF page, in page order.
+ * @param fileName - original PDF name recorded as claim provenance.
+ * @returns parsed claim facts, or null when the text is not a reimbursement claim.
+ */
+export function parseClaimFromPdfText(pageTexts: readonly string[], fileName: string): TravelClaimParse | null {
+  const pages = pageTexts.map(text => text.replace(/\r/gu, ''))
+  const flatPages = pages.map(text => text.replace(/\s+/gu, ''))
+  const flat = flatPages.join('')
+  const heading = /差旅费报销|费用报销单|报销申请单/u.test(flat)
+  const printedTotal = /报销(?:共计|合计|总额)/u.test(flat)
+  if (!heading && !printedTotal) return null
+  if (!/(?:过路费|通行费|住宿|油补|车补|餐补|市内交通|车船票|交通费)/u.test(flat)) return null
+  const warnings: TravelExtractWarning[] = []
+  let evidence: { -readonly [K in keyof TravelClaimEvidence]: string } = {}
+  const amounts = emptyAmounts()
+  let applicant = ''; let department = ''; let purpose = ''
+  let periodStart = ''; let periodEnd = ''; let total: number | null = null; let km: number | null = null
+  const period = parsePeriod(flat)
+  if (period !== null) { periodStart = period.start; periodEnd = period.end }
+  for (let pageIndex = 0; pageIndex < pages.length; pageIndex++) {
+    const page = pages[pageIndex] ?? ''
+    const flatPage = flatPages[pageIndex] ?? ''
+    if (total === null) {
+      const match = /报销(?:共计|合计|总额)\s*[:：]?\s*[¥￥]?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/u.exec(flatPage)
+      if (match !== null) {
+        const value = Number((match[1] ?? '').replace(/,/gu, ''))
+        if (Number.isFinite(value)) { total = roundTwo(value); evidence.total = `PDF 第${pageIndex + 1}页` }
+      }
+    }
+    for (const rawLine of page.split(/\r?\n/u)) {
+      if (applicant === '') applicant = personFromText(rawLine)
+      if (department === '') department = departmentFromText(rawLine)
+      if (purpose === '') purpose = pdfClaimPurpose(rawLine)
+      const tokens = rawLine.split(/\s+/u).map(token => token.trim()).filter(token => token !== '')
+      for (let index = 0; index < tokens.length; index++) {
+        const token = tokens[index] ?? ''
+        if (/[0-9]/u.test(token)) continue
+        const category = pdfClaimCategory(token)
+        if (category === null) continue
+        let value: number | null = null
+        for (let next = index + 1; next < Math.min(tokens.length, index + 5); next++) {
+          const candidateToken = tokens[next] ?? ''
+          if (pdfClaimCategory(candidateToken) !== null) break
+          const candidate = pdfClaimNumber(candidateToken)
+          if (candidate !== null) { value = candidate; break }
+        }
+        if (value === null || amounts[category] !== null) continue
+        amounts[category] = value
+        evidence[category] = `PDF 第${pageIndex + 1}页`
+      }
+    }
+  }
+  const kmMatch = /(?:实际公里|实际里程|行驶里程|里程合计)\s*[:：]?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(?:km|公里)?/iu.exec(flat)
+  if (kmMatch !== null) { const value = Number((kmMatch[1] ?? '').replace(/,/gu, '')); if (Number.isFinite(value)) km = roundTwo(value) }
+  if (total === null) warnings.push('claim-total-missing')
+  if (amounts.other === null) amounts.other = 0
+  const hasAmounts = (Object.entries(amounts) as Array<[keyof TravelClaimAmounts, number | null]>)
+    .some(([key, value]) => value !== null && (key !== 'other' || value !== 0))
+  if (!hasAmounts) warnings.push('claim-items-missing')
+  const componentSum = roundTwo((Object.entries(amounts) as Array<[keyof TravelClaimAmounts, number | null]>)
+    .reduce((sum, [, value]) => sum + (value ?? 0), 0))
+  if (total !== null && hasAmounts && Math.abs(total - componentSum) > TRAVEL_AUDIT_RULES.claimSumTolerance) {
+    for (const key of ['oilSubsidy', 'carAllowance', 'accommodation', 'toll', 'meal', 'transportSubsidy', 'transportTickets', 'parking', 'other'] as const) {
+      amounts[key] = null
+    }
+    evidence = {}
+    warnings.push('claim-amounts-partial')
+  }
+  if (km === null) warnings.push('claim-km-missing')
+  if (applicant === '') warnings.push('claim-sheet-missing')
+  const hasAmountRows = hasAmounts && !warnings.includes('claim-amounts-partial')
+  const hasClaimIdentity = applicant !== '' && periodStart !== '' && periodEnd !== '' && total !== null
+  if (!hasAmountRows && !hasClaimIdentity) return null
+  return {
+    fileName, sheetName: 'pdf-text', applicant, department, purpose, periodStart, periodEnd, amounts, total, km,
+    tollLineTotal: null, evidence, warnings: [...new Set(warnings)],
+  }
+}
+
 export async function extractPdfEvidence(
   bytes: Uint8Array, fileId: string, fileName: string, relativePath: string,
-): Promise<{ kind: TravelFileKind; invoices: TravelInvoiceRecord[]; warnings: TravelExtractWarning[]; summaryTotal?: number | null }> {
+): Promise<{
+  kind: TravelFileKind
+  invoices: TravelInvoiceRecord[]
+  warnings: TravelExtractWarning[]
+  summaryTotal?: number | null
+  claim?: TravelClaimParse
+}> {
   const warnings: TravelExtractWarning[] = []
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
   let task: ReturnType<typeof pdfjs.getDocument> | null = null
   try {
     const data = new Uint8Array(bytes.byteLength)
     data.set(bytes)
-    task = pdfjs.getDocument({ data, useWorkerFetch: false, verbosity: 0 })
+    task = pdfjs.getDocument({
+      data, useWorkerFetch: false, verbosity: 0,
+      cMapUrl: pdfjsCMapUrl, cMapPacked: true, standardFontDataUrl: pdfjsStandardFontDataUrl,
+    })
     const doc = await task.promise
     const pages = Math.min(doc.numPages, MAX_PDF_PAGES)
     const pageTexts: string[] = []
@@ -776,7 +948,6 @@ export async function extractPdfEvidence(
       }
       pageTexts.push(parts.join('').trim())
     }
-    if (pageTexts.length === 0 || pageTexts.every(text => text === '')) warnings.push('pdf-text-empty')
     if (pageTexts[0] !== undefined && looksLikeTollSummary(pageTexts[0])) {
       const summaryText = pageTexts.slice(0, 2).join('\n')
       const summaryMatch = /交易金额\s*[¥￥]\s*([0-9,]+(?:\.\d{1,2})?)/u.exec(summaryText)
@@ -792,16 +963,46 @@ export async function extractPdfEvidence(
       }
       return { kind: 'toll-summary', invoices: [], warnings, summaryTotal }
     }
+    const ocrPages = new Set<number>()
     const invoices: TravelInvoiceRecord[] = []
-    let sawInvoiceText = false
-    for (let index = 0; index < pageTexts.length; index++) {
-      const text = pageTexts[index] ?? ''
-      if (looksLikeInvoiceText(text)) sawInvoiceText = true
-      const invoice = parseInvoicePage(text, fileName, relativePath, fileId, index + 1, warnings)
-      if (invoice !== null) invoices.push(invoice)
+    let claimParse = parseClaimFromPdfText(pageTexts, fileName)
+    const parseTextInvoices = (): boolean => {
+      let sawInvoiceText = false
+      for (let index = 0; index < pageTexts.length; index++) {
+        const rawText = pageTexts[index] ?? ''
+        const text = ocrPages.has(index) ? rawText.replace(/\s+/gu, '') : rawText
+        if (looksLikeInvoiceText(text)) sawInvoiceText = true
+        const invoice = parseInvoicePage(text, fileName, relativePath, fileId, index + 1, warnings)
+        if (invoice !== null) invoices.push(ocrPages.has(index) ? { ...invoice, source: 'image-ocr' } : invoice)
+      }
+      return sawInvoiceText
     }
-    if (invoices.length > 0) return { kind: 'invoice', invoices, warnings }
-    const kind = guessFileKind(fileName, relativePath)
+    let sawInvoiceText = parseTextInvoices()
+    // Textless or garbled short invoices: rasterize with LibreOffice and OCR only when the text layer produced
+    // no invoice or claim at all. Mixed PDFs that already yield readable invoices keep their current handling.
+    if (invoices.every(invoice => invoice.total === null) && claimParse === null
+      && pageTexts.length > 0 && pageTexts.length <= 20 && process.platform === 'win32') {
+      const recognized = await ocrPdfPageImages(bytes, pageTexts.map((_, index) => index))
+      for (const [index, text] of recognized) { pageTexts[index] = text; ocrPages.add(index) }
+      if (recognized.size > 0) {
+        invoices.length = 0
+        const claimPages = pageTexts.map((text, index) => ocrPages.has(index) ? ocrClaimText(text) : text)
+        claimParse = parseClaimFromPdfText(claimPages, fileName)
+        sawInvoiceText = parseTextInvoices()
+      }
+    }
+    if (pageTexts.length === 0 || pageTexts.every(text => text.trim() === '')) warnings.push('pdf-text-empty')
+    const combinedWarnings = claimParse === null ? warnings : [...new Set([...warnings, ...claimParse.warnings])]
+    if (invoices.length > 0) {
+      return { kind: 'invoice', invoices, warnings: combinedWarnings, ...(claimParse === null ? {} : { claim: claimParse }) }
+    }
+    if (claimParse !== null) return { kind: 'claim', invoices: [], warnings: combinedWarnings, claim: claimParse }
+    let kind = guessFileKind(fileName, relativePath)
+    if (ocrPages.size > 0) {
+      const kinds = [...ocrPages].map(index => classifyOcrFallback((pageTexts[index] ?? '').replace(/\s+/gu, '')))
+      const first = kinds[0] ?? null
+      if (first !== null && kinds.every(item => item === first)) kind = first
+    }
     if (sawInvoiceText) warnings.push('pdf-text-empty')
     if (invoices.length === 0 && kind === 'invoice') warnings.push('pdf-text-empty')
     return { kind, invoices: [], warnings }
@@ -814,4 +1015,42 @@ export async function extractPdfEvidence(
       try { await task.destroy() } catch { /* the PDF worker may already be closed after a read error */ }
     }
   }
+}
+
+/**
+ * Recognize and classify a screenshot image, reusing persisted OCR text on later extractions.
+ * Invoice text is parsed into the same records as PDF invoices; payment screenshots become payment evidence.
+ * @param bytes - original image bytes.
+ * @param fileId - owning file id.
+ * @param fileName - original file name.
+ * @param relativePath - original folder-relative path used for category hints.
+ * @param cachedText - previously recognized OCR text, when present.
+ * @returns classified kind, parsed invoice/claim facts, warnings, and the OCR text.
+ */
+export async function extractImageEvidence(
+  bytes: Uint8Array, fileId: string, fileName: string, relativePath: string, cachedText?: string,
+): Promise<{
+  kind: TravelFileKind
+  invoices: TravelInvoiceRecord[]
+  warnings: TravelExtractWarning[]
+  claim: TravelClaimParse | null
+  ocrText: string
+}> {
+  const fallbackKind = guessFileKind(fileName, relativePath)
+  const rawText = cachedText ?? await recognizeImageText(bytes, fileName)
+  const ocrText = rawText.replace(/\s+/gu, ' ').trim().slice(0, 4000)
+  if (ocrText === '') return { kind: fallbackKind, invoices: [], warnings: [], claim: null, ocrText: '' }
+  const compact = ocrText.replace(/\s+/gu, '')
+  const claim = parseClaimFromPdfText([ocrClaimText(ocrText)], fileName)
+  if (claim !== null) {
+    return { kind: 'claim', invoices: [], warnings: [...claim.warnings], claim, ocrText }
+  }
+  const warnings: TravelExtractWarning[] = []
+  const invoice = parseInvoicePage(compact, fileName, relativePath, fileId, 1, warnings)
+  if (invoice !== null) {
+    return { kind: 'invoice', invoices: [{ ...invoice, source: 'image-ocr' }], warnings, claim: null, ocrText }
+  }
+  const classified = classifyOcrFallback(compact)
+  if (classified !== null) return { kind: classified, invoices: [], warnings: [], claim: null, ocrText }
+  return { kind: fallbackKind, invoices: [], warnings: [], claim: null, ocrText }
 }

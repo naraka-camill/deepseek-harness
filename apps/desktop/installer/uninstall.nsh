@@ -14,6 +14,14 @@ Var UnRegistrationArguments
 Var UnRegistrationEligible
 Var UnCleanupResult
 
+; The Kinwork build owns a dedicated Electron user-data directory and shares only
+; the package-scope and updater-cache names with the official DeepSeek Harness client.
+; Installer tests predefine DSH_USER_DATA_DIRNAME with their isolated product name.
+!ifndef DSH_USER_DATA_DIRNAME
+  !define DSH_USER_DATA_DIRNAME "Kinwork Desktop"
+  !define DSH_SKIP_SHARED_DATA_CLEANUP
+!endif
+
 Function un.ShowCleanup
   System::Call '$PLUGINSDIR\window-frame.dll::UninstallPersist(p $UnSession) ?c'
   StrCpy $UnResult 0
@@ -129,16 +137,18 @@ Function un.CleanData
   ; Only a DSH_HOME published as a Windows environment variable is visible here.
   ReadEnvStr $UnHome DSH_HOME
   ClearErrors
-  StrCpy $UnTarget "$APPDATA\${PRODUCT_FILENAME}"
+  StrCpy $UnTarget "$APPDATA\${DSH_USER_DATA_DIRNAME}"
   Call un.RemoveData
-  !ifdef APP_PACKAGE_NAME
-    ; Electron derives user data from the package name; a scoped name nests it one directory deeper.
-    StrCpy $UnTarget "$APPDATA\${APP_PACKAGE_NAME}"
+  !ifndef DSH_SKIP_SHARED_DATA_CLEANUP
+    !ifdef APP_PACKAGE_NAME
+      ; Electron derives user data from the package name; a scoped name nests it one directory deeper.
+      StrCpy $UnTarget "$APPDATA\${APP_PACKAGE_NAME}"
+      Call un.RemoveData
+      System::Call '$PLUGINSDIR\window-frame.dll::UninstallRemoveEmptyParents(w "$UnTarget", w "$APPDATA") ?c'
+    !endif
+    StrCpy $UnTarget "$LOCALAPPDATA\${DSH_UPDATER_CACHE_NAME}"
     Call un.RemoveData
-    System::Call '$PLUGINSDIR\window-frame.dll::UninstallRemoveEmptyParents(w "$UnTarget", w "$APPDATA") ?c'
   !endif
-  StrCpy $UnTarget "$LOCALAPPDATA\${DSH_UPDATER_CACHE_NAME}"
-  Call un.RemoveData
 FunctionEnd
 
 ; Upgrade replacement retains integrations; KEEP_APP_DATA controls only user data.

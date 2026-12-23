@@ -75,9 +75,14 @@ import { hasLinuxTrayHost, hasLinuxTrayItem } from './linux-tray.ts'
 import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 
-// Preserve the pre-rename Electron user-data directory across the product rename.
+// Keep this secondary-development build independent from the official Desktop client:
+// a dedicated Electron user-data directory owns its single-instance lock and shell state,
+// and an unset Harness home defaults to a separate directory under the user profile.
 if (app.isPackaged && typeof app.setPath === 'function') {
-  app.setPath('userData', join(app.getPath('appData'), 'DeepSeek Harness'))
+  app.setPath('userData', join(app.getPath('appData'), 'Kinwork Desktop'))
+  if (process.env.DSH_HOME === undefined || process.env.DSH_HOME.trim() === '') {
+    process.env.DSH_HOME = join(app.getPath('home'), '.kinwork-dsh')
+  }
 }
 
 let appImageWork = Promise.resolve()

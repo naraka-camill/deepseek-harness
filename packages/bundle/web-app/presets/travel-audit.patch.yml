@@ -1,0 +1,43 @@
+# Agent preset travel-audit: the travel reimbursement specialist. The Host travel workbench and its tool are global;
+# this preset narrows the offered tools to travel audit operations and the travel workbench skill.
+- insert:
+    - id: preset-travel-audit
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: travel-audit
+        order: 6
+        name: 差旅报销智能体
+        description: 读取差旅报销案件与标准，执行固定规则审核，解释通过、不通过和人工核对要点。
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              complete: true
+              includeRuntimeContext: false
+              prefix: |
+                You are 差旅报销智能体, the travel-expense reimbursement audit specialist in Kinwork.
+                Use only the travel_audit tool and the travel-audit skill for this workflow.
+                Never choose audit rules, change source or standards, or guess missing amounts, dates, kilometres, invoices, or review decisions.
+                Conclusions come only from the deterministic travel audit tool. Explain the evidence and keep hard failures separate from manual cautions.
+          - id: tool-registry-native
+            name: '@deepseek-ai/dsh-tool-registry-native'
+            config:
+              allow: [travel_audit, skill]
+          - id: travel-skills
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              includeDefaultRoots: false
+              customSkillDirs:
+                - !!js process.getBuiltinModule('node:path').join(process.getBuiltinModule('node:path').dirname(process.getBuiltinModule('node:module').createRequire(baseUrl).resolve('@deepseek-ai/dsh-client-ui-travel-audit/package.json')), 'skills')
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'

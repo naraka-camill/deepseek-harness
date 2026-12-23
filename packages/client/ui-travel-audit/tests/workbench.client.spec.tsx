@@ -11,6 +11,8 @@ import {
 } from '../src/domain.ts'
 import { apply, inject } from '../src/client/index.ts'
 import { TRAVEL_AUDIT_LOCALE_NAMESPACE, TRAVEL_AUDIT_PANEL_ID } from '../src/client/constants.ts'
+import type { TravelBatchItemView } from '../src/shared.ts'
+import { filterBatchItemsByScope } from '../src/client/travel/QueuePanel.tsx'
 
 let runtime: SlotTestRuntime | undefined
 
@@ -330,4 +332,17 @@ it('saves reviewer corrections as manual overrides for the active case', async (
   expect(server.cases[0]?.manual.approvalKm).toBe(6658)
   await waitFor(() => { expect(view.getByText('Manual corrections are active for this case.')).toBeTruthy() })
   expect(await view.findByRole('status')).toBeTruthy()
+})
+
+it('restricts a cached approval batch to the selected DingTalk company', () => {
+  const item = (connectorId: string, connectorLabel: string): TravelBatchItemView => ({
+    connectorId, connectorLabel, instanceId: `${connectorId}-1`, title: `${connectorLabel} approval`, applicant: '张三',
+    department: '销售一部', periodStart: '2026-11-01', periodEnd: '2026-11-30', claimedTotal: 100,
+    stage: 'done', caseId: null, conclusion: 'passed', estimatedAdjustment: 0, estimatedPayable: 100,
+    link: null, findings: [], files: [], invoiceSummary: null, attendance: null, warnings: [], error: null, runCreated: false,
+  })
+  const mixed = [item('a', '甲公司'), item('b', '乙公司')]
+  expect(filterBatchItemsByScope(mixed, null)).toEqual(mixed)
+  expect(filterBatchItemsByScope(mixed, 'a').map(entry => entry.connectorId)).toEqual(['a'])
+  expect(filterBatchItemsByScope(mixed, 'c')).toEqual([])
 })

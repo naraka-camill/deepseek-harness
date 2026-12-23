@@ -1,5 +1,5 @@
 ---
-description: "SDK profile：Agent 挂载 Web 应用随发行版交付的 agent preset，SDK 客户端由此运行 Standard、Chat、PTC、Minimal、Creator 或 CAD 组合，子配置项与 Web 应用相同。"
+description: "SDK profile：Agent 挂载 Web 应用随发行版交付的 agent preset，SDK 客户端由此运行 Standard、Chat、PTC、Minimal、Creator、CAD 或 travel-audit 组合，子配置项与 Web 应用相同。"
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,7 @@ kind: "package-bundle"
 
 ## 概述
 
-当 SDK 客户端需要按 Web 应用的 agent preset 组合 Agent 时，请使用 `dsh --profile sdk-preset`。该 profile 把本 bundle 叠在 `dsh-base` 和 `dsh-sdk-app` 之上：关闭 preset 已声明的宿主配置项，启用 preset registry，并带上 Web bundle 交付的六个声明（`standard`、`chat`、`ptc`、`minimal`、`cordis`、`cad-quotation`）。每个新 Session 挂载 registry 的默认 preset；启动 patch 没有另选时为 `standard`。宿主 `ui-cad-quotation` 行也在没有 Web 服务器时挂载，因此 CAD preset 的工具和技能可用，SDK profile 能运行相同的确定性报价工作流。配置实时重载与 Web 应用一样开启。`sdk` profile 保持不变，仍在宿主上组合它的 Agent。
+当 SDK 客户端需要按 Web 应用的 agent preset 组合 Agent 时，请使用 `dsh --profile sdk-preset`。该 profile 把本 bundle 叠在 `dsh-base` 和 `dsh-sdk-app` 之上：关闭 preset 已声明的宿主配置项，启用 preset registry，并带上 Web bundle 交付的七个声明（`standard`、`chat`、`ptc`、`minimal`、`cordis`、`cad-quotation`、`travel-audit`）。宿主 `ui-travel-audit` 行也在没有 Web 服务器时挂载，因此差旅 preset 的工具和技能可用于同一审核工作流。每个新 Session 挂载 registry 的默认 preset；启动 patch 没有另选时为 `standard`。宿主 `ui-cad-quotation` 行也在没有 Web 服务器时挂载，因此 CAD preset 的工具和技能可用，SDK profile 能运行相同的确定性报价工作流。配置实时重载与 Web 应用一样开启。`sdk` profile 保持不变，仍在宿主上组合它的 Agent。
 
 ## 目录
 

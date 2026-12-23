@@ -159,6 +159,9 @@ export class TravelBatchService {
           warnings.push(failureCode(error))
         }
       }
+      if (approval.createdAt !== '' && detail.case.approvalCreatedAt !== approval.createdAt) {
+        detail = this.store.setApprovalCreatedAt(caseId, approval.createdAt)
+      }
       const reparsed = await this.store.reextractCase(caseId)
       if (reparsed !== undefined) detail = reparsed
       if (detail.case.attendance === undefined || detail.case.attendance === null) {

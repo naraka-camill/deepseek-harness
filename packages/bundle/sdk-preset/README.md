@@ -1,5 +1,5 @@
 ---
-description: "SDK profile whose Agents mount the agent presets the Web app ships, so an SDK client runs the Standard, Chat, PTC, Minimal, Creator, or CAD composition with the same child rows as the Web app."
+description: "SDK profile whose Agents mount the agent presets the Web app ships, so an SDK client runs the Standard, Chat, PTC, Minimal, Creator, CAD, or travel-audit composition with the same child rows as the Web app."
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,7 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Use `dsh --profile sdk-preset` when an SDK client needs Agents composed like the Web app's agent presets. The profile layers this bundle over `dsh-base` and `dsh-sdk-app`: it switches off the Host rows that the presets declare and enables the preset registry with the six declarations the Web bundle ships (`standard`, `chat`, `ptc`, `minimal`, `cordis`, `cad-quotation`). Each new Session mounts the registry default, `standard` unless a launch patch selects another. The Host `ui-cad-quotation` row also mounts here, without a Web server, so the CAD preset's tools and skill resolve and the SDK profile can run the same deterministic quotation workflow. Live configuration reload runs as in the Web app. The `sdk` profile is unchanged and keeps composing its Agent on the Host.
+Use `dsh --profile sdk-preset` when an SDK client needs Agents composed like the Web app's agent presets. The profile layers this bundle over `dsh-base` and `dsh-sdk-app`: it switches off the Host rows that the presets declare and enables the preset registry with the seven declarations the Web bundle ships (`standard`, `chat`, `ptc`, `minimal`, `cordis`, `cad-quotation`, `travel-audit`). The Host `ui-travel-audit` row also mounts here without a Web server, so the travel preset's tool and skill resolve for the same audit workflow. Each new Session mounts the registry default, `standard` unless a launch patch selects another. The Host `ui-cad-quotation` row also mounts here, without a Web server, so the CAD preset's tools and skill resolve and the SDK profile can run the same deterministic quotation workflow. Live configuration reload runs as in the Web app. The `sdk` profile is unchanged and keeps composing its Agent on the Host.
 
 ## Table of Contents
 

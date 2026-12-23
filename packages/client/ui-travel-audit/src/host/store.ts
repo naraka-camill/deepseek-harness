@@ -15,7 +15,7 @@ import {
 } from '../shared.ts'
 import { digestJson, runTravelAudit } from './engine.ts'
 import {
-  TravelExtractError, extractPdfEvidence, guessFileKind, parseTravelClaimWorkbook, parseTravelStandardWorkbook,
+  TravelExtractError, extractImageEvidence, extractPdfEvidence, guessFileKind, parseTravelClaimWorkbook, parseTravelStandardWorkbook,
 } from './extract.ts'
 
 interface StoredState {
@@ -265,6 +265,16 @@ export class TravelAuditStore {
     return this.detailOf(this.load(), next)
   }
 
+  /** Remember the DingTalk approval creation time used for workspace folder naming.
+   * @param id - owning case id.
+   * @param createdAt - approval initiation timestamp from DingTalk.
+   * @returns refreshed case detail.
+   */
+  setApprovalCreatedAt(id: string, createdAt: string): TravelCaseDetail {
+    const next = this.replaceCase(id, item => ({ ...item, approvalCreatedAt: createdAt, updatedAt: item.updatedAt }))
+    return this.detailOf(this.load(), next)
+  }
+
   /** Re-run stored-file extraction so parser improvements reach existing cases without reimporting them.
    * Manual invoice entries are retained; failed re-extraction keeps the previous derived data for that file.
    * @param id - owning case id.
@@ -294,15 +304,39 @@ export class TravelAuditStore {
       } else if (extension === '.pdf') {
         try {
           const result = await extractPdfEvidence(bytes, file.id, file.name, file.relativePath)
+          const { warnings: _previousWarnings, summaryTotal: _previousSummaryTotal, ...baseFile } = file
           files.push({
-            ...file, kind: result.kind,
+            ...baseFile, kind: result.kind,
             ...(result.summaryTotal === undefined ? {} : { summaryTotal: result.summaryTotal }),
             ...(result.warnings.length === 0 ? {} : { warnings: result.warnings }),
           })
           invoices.push(...result.invoices)
+          if (result.claim !== undefined) {
+            if (claim === null || claim.fileName === file.name) {
+              claim = enrichApplicantFromFileName(result.claim, `${file.name} ${file.relativePath}`, state.standard)
+            }
+          } else if (claim !== null && claim.fileName === file.name) {
+            claim = null
+          }
         } catch (_unreadablePdf) {
           files.push(file)
           invoices.push(...current.invoices.filter(invoice => invoice.fileId === file.id && invoice.source !== 'manual'))
+        }
+      } else if (/\.(?:jpe?g|png|webp)$/iu.test(file.name)) {
+        try {
+          const result = await extractImageEvidence(bytes, file.id, file.name, file.relativePath, file.ocrText)
+          const { warnings: _previousWarnings, ...baseFile } = file
+          files.push({
+            ...baseFile, kind: result.kind,
+            ...(result.warnings.length === 0 ? {} : { warnings: result.warnings }),
+            ...(result.ocrText === '' ? {} : { ocrText: result.ocrText }),
+          })
+          invoices.push(...result.invoices)
+          if (result.claim !== null && (claim === null || claim.fileName === file.name)) {
+            claim = enrichApplicantFromFileName(result.claim, `${file.name} ${file.relativePath}`, state.standard)
+          }
+        } catch (_unreadableImage) {
+          files.push(file)
         }
       } else files.push(file)
     }
@@ -367,6 +401,8 @@ export class TravelAuditStore {
     let warnings: TravelExtractWarning[] = []
     let summaryTotal: number | null | undefined
     let claimParse: TravelClaimParse | null = null
+    let extractedClaim: TravelClaimParse | null = null
+    let ocrText: string | undefined
     let invoices: TravelInvoiceRecord[] = []
     if (extension === '.xlsx') {
       claimParse = await parseTravelClaimWorkbook(bytes, name)
@@ -378,6 +414,14 @@ export class TravelAuditStore {
       invoices = result.invoices
       warnings = result.warnings
       summaryTotal = result.summaryTotal
+      extractedClaim = result.claim ?? null
+    } else if (/\.(?:jpe?g|png|webp)$/iu.test(name)) {
+      const result = await extractImageEvidence(bytes, fileId, name, relativePath)
+      kind = result.kind
+      invoices = result.invoices
+      warnings = result.warnings
+      extractedClaim = result.claim
+      ocrText = result.ocrText
     }
     const state = this.load()
     const index = state.cases.findIndex(item => item.id === caseId)
@@ -391,12 +435,15 @@ export class TravelAuditStore {
       id: fileId, name, relativePath, size: bytes.byteLength, sha256: digest, addedAt: now, kind,
       ...(summaryTotal === undefined ? {} : { summaryTotal }),
       ...(warnings.length === 0 ? {} : { warnings }),
+      ...(ocrText === undefined || ocrText === '' ? {} : { ocrText }),
     }
     const existingInvoices = current.invoices.filter(invoice => invoice.fileId !== fileId)
     let claim = current.claim
     if (claimParse !== null) {
       const standard = state.standard
       claim = enrichApplicantFromFileName(claimParse, `${name} ${relativePath}`, standard)
+    } else if (extractedClaim !== null && claim === null) {
+      claim = enrichApplicantFromFileName(extractedClaim, `${name} ${relativePath}`, state.standard)
     }
     const nextCase: TravelAuditCase = {
       ...current, files: [...current.files, file], invoices: [...existingInvoices, ...invoices],

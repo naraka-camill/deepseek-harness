@@ -1,6 +1,10 @@
 #!/bin/sh
 # Run the installed CLI without changing the invoking shell or working directory.
 set -e
+if [ -z "${DSH_HOME:-}" ]; then
+  DSH_HOME="$HOME/.kinwork-dsh"
+  export DSH_HOME
+fi
 launcher=$0
 while [ -L "$launcher" ]; do
   directory=$(CDPATH= cd -- "$(dirname -- "$launcher")" && pwd -P)

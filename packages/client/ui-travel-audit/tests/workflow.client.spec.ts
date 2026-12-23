@@ -167,7 +167,7 @@ it('persists standards, manual overrides and runs; duplicate uploads are no-ops'
   expect(reopened.listRuns(id)).toHaveLength(0)
 })
 
-it('keeps explicit cautions, passes without hard errors, and uses needs-review only for missing core data', async () => {
+it('keeps explicit cautions, passes without hard errors, but sends missing core data or unreadable invoices to needs-review', async () => {
   const { standard, caseData } = await seeded()
   const sparse: TravelAuditCase = { ...caseData, invoices: standardPassInvoices() }
   const run = runTravelAudit(sparse, standard, 'run-sparse', '2026-12-22T00:00:00.000Z')
@@ -178,4 +178,15 @@ it('keeps explicit cautions, passes without hard errors, and uses needs-review o
   const withoutStandard = runTravelAudit(sparse, null, 'run-no-standard', '2026-12-22T00:00:00.000Z')
   expect(withoutStandard.conclusion).toBe('needs-review')
   expect(withoutStandard.findings.map(item => item.code)).toContain('standard-missing')
+  const withUnreadable: TravelAuditCase = {
+    ...sparse,
+    files: [...sparse.files, {
+      id: 'scan-file', name: 'scan.pdf', relativePath: 'scan.pdf', size: 1, sha256: 'e'.repeat(64),
+      addedAt: '2026-12-22T00:00:00.000Z', kind: 'invoice',
+    }],
+  }
+  const unreadableRun = runTravelAudit(withUnreadable, standard, 'run-unreadable', '2026-12-22T00:00:00.000Z')
+  expect(unreadableRun.invoiceSummary.unreadableCount).toBe(1)
+  expect(unreadableRun.findings.map(item => item.code)).toContain('invoice-unreadable')
+  expect(unreadableRun.conclusion).toBe('needs-review')
 })
