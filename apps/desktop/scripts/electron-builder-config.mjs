@@ -61,6 +61,14 @@ export function createElectronBuilderConfig(
     throw new Error('desktop package: DSH_DESKTOP_UNSIGNED must be 0 or 1')
   }
   const unsigned = env.DSH_DESKTOP_UNSIGNED === '1'
+  if (env.DSH_DESKTOP_UNSIGNED_UPDATES !== undefined && !['0', '1'].includes(env.DSH_DESKTOP_UNSIGNED_UPDATES)) {
+    throw new Error('desktop package: DSH_DESKTOP_UNSIGNED_UPDATES must be 0 or 1')
+  }
+  const unsignedUpdates = unsigned && env.DSH_DESKTOP_UNSIGNED_UPDATES === '1'
+  const updateCertificatePin = env.DSH_DESKTOP_UPDATE_CERT_SPKI_SHA256?.trim()
+  if (updateCertificatePin !== undefined && updateCertificatePin !== '' && !/^[a-fA-F0-9]{64}$/u.test(updateCertificatePin)) {
+    throw new Error('desktop package: DSH_DESKTOP_UPDATE_CERT_SPKI_SHA256 must be a SHA-256 hex digest')
+  }
   const skipNotarization = env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION === '1'
   if (env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION !== undefined && !['0', '1'].includes(env.DSH_DESKTOP_MACOS_SKIP_NOTARIZATION)) {
     throw new Error('desktop package: DSH_DESKTOP_MACOS_SKIP_NOTARIZATION must be 0 or 1')
@@ -108,7 +116,7 @@ export function createElectronBuilderConfig(
   if (windowsSigner !== undefined) {
     installWindowsNsisBootstrapSigner({ sign: windowsSigner })
   }
-  const update = unsigned ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
+  const update = unsigned && !unsignedUpdates ? undefined : resolveDesktopAutoUpdateConfig(env, resolvedPlatform, resolvedArch)
   if (preparedRuntime !== undefined) buildPaths.dsh = preparedRuntime
   // electron-builder merges extraMetadata into the packaged manifest, so a build version here reaches
   // the artifact names, the update feed, and the installed app.getVersion() the updater compares against.
@@ -121,6 +129,7 @@ export function createElectronBuilderConfig(
     extraMetadata: {
       dshDesktopAppId: appId,
       dshDesktopUpdateChannel: update?.channel ?? resolveDesktopUpdateChannel(env),
+      ...(updateCertificatePin === undefined || updateCertificatePin === '' ? {} : { dshDesktopUpdateCertificateSpkiSha256: updateCertificatePin.toLowerCase() }),
       ...(policy === undefined ? {} : { dshMandatoryUpdatePolicy: policy }),
       ...buildVersion === productVersion ? {} : { version: buildVersion },
       ...packaged === undefined ? {} : { dshBuildCommit: packaged.commit, dshBuildDirty: packaged.dirty },

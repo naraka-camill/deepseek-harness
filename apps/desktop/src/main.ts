@@ -43,6 +43,7 @@ import { desktopUpdateReadyConfirmation, formatDesktopMessage, resolveDesktopLoc
 import type { DesktopMessages } from './locale.ts'
 import { claimDesktopSingleInstance } from './single-instance.ts'
 import { DesktopUpdateCoordinator } from './update-coordinator.ts'
+import { installUpdaterCertificatePin } from './update-certificate-pin.ts'
 import { prepareDesktopUpdateWindow } from './update-window.ts'
 import { DesktopCommandManager } from './command-management.ts'
 import { serveWebDocument, forwardWebRequest, removeLegacyHostCookies } from './web-document.ts'
@@ -764,6 +765,12 @@ async function main(): Promise<void> {
   }
 
   const manifest: unknown = JSON.parse(await readFile(join(app.getAppPath(), 'package.json'), 'utf8'))
+  const updateCertificatePin = typeof manifest === 'object' && manifest !== null
+    && 'dshDesktopUpdateCertificateSpkiSha256' in manifest
+    && typeof manifest.dshDesktopUpdateCertificateSpkiSha256 === 'string'
+    ? manifest.dshDesktopUpdateCertificateSpkiSha256
+    : undefined
+  installUpdaterCertificatePin(updateCertificatePin)
   const defaultChannel = typeof manifest === 'object' && manifest !== null
     && 'dshDesktopUpdateChannel' in manifest && manifest.dshDesktopUpdateChannel === 'develop' ? 'develop' : 'stable'
   const channelSettings = new DesktopUpdateSettings(app.getPath('userData'), defaultChannel)
