@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Kinwork SDK Серверная часть субагента",
-    "description": "Запустите Kinwork в подпроцессе через TypeScript SDK и JSON-RPC через стандартный ввод и вывод."
+    "title": "Бэкенд субагентов Kinwork SDK",
+    "description": "Запускает Kinwork в подпроцессе с помощью TypeScript SDK и JSON-RPC через стандартный ввод и вывод."
   }
 }

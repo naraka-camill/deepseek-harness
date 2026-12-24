@@ -67,12 +67,12 @@ export const de = {
 /** Russian dictionary, checked against the English keys. */
 export const ru = {
   'pinTooltip': 'Закрепить на левой боковой панели',
-  'pin': 'Закрепить {name} на боковой панели',
-  install: 'Просмотрите другие плагины',
-  create: 'Создайте свой плагин',
-  'createPrompt.sidebar': 'Создайте плагин Kinwork с записью на левой боковой панели.',
-  'createPrompt.conversation': 'Создайте плагин просмотра диалога Kinwork.',
-  'createPrompt.rightbar': 'Создайте плагин Kinwork с записью на правой боковой панели.',
+  'pin': 'Закрепить на боковой панели: {name}',
+  install: 'Посмотреть другие плагины',
+  create: 'Создать свой плагин',
+  'createPrompt.sidebar': 'Создай плагин Kinwork с пунктом на левой боковой панели.',
+  'createPrompt.conversation': 'Создай плагин Kinwork с представлением диалога.',
+  'createPrompt.rightbar': 'Создай плагин Kinwork с пунктом на правой боковой панели.',
 } satisfies Record<keyof typeof en, string>
 
 /** Portuguese dictionary, checked against the English keys. */

@@ -57,6 +57,7 @@ native/system/test/bin/
 # Node heap snapshots and fatal-error reports that the source launchers write to the repository root.
 /Heap.*.heapsnapshot
 /report.*.json
+/review-*.html
 
 # TypeScript output accidentally emitted beside ui-workspace sources; package builds belong under lib/.
 /packages/client/ui-workspace/src/**/*.js
